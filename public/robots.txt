@@ -1,0 +1,29 @@
+# robots.txt for Blend Chat
+# https://bliendchat.in
+
+User-agent: *
+
+# Allow public pages
+Allow: /
+Allow: /privacy
+Allow: /terms
+Allow: /guidelines
+
+# Disallow private/authenticated pages
+Disallow: /login
+Disallow: /signup
+Disallow: /dashboard
+Disallow: /profile
+Disallow: /video-chat
+Disallow: /verification
+Disallow: /forgot-password
+Disallow: /admin/
+
+# Allow CSS and JavaScript for proper rendering
+Allow: /css/
+Allow: /js/
+Allow: /assets/
+Allow: /logo.png
+
+# Sitemap location
+Sitemap: https://bliendchat.in/sitemap.xml
