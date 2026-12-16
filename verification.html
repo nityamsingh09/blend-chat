@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Verification Status - Bliend Chat</title>
+    <link rel="icon" type="image/png" href="/logo.png">
+    <link rel="apple-touch-icon" href="/logo.png">
+    <link rel="stylesheet" href="/css/style.css">
+    <style>
+        .verification-container {
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        .verification-box {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 40px;
+            max-width: 600px;
+            width: 100%;
+            text-align: center;
+        }
+        .status-icon {
+            font-size: 80px;
+            margin-bottom: 20px;
+        }
+        .status-title {
+            font-size: 28px;
+            margin-bottom: 15px;
+            color: #fff;
+        }
+        .status-message {
+            font-size: 16px;
+            color: rgba(255, 255, 255, 0.8);
+            margin-bottom: 30px;
+            line-height: 1.6;
+        }
+        .verification-steps {
+            text-align: left;
+            margin: 30px 0;
+            padding: 20px;
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 10px;
+        }
+        .verification-step {
+            display: flex;
+            align-items: flex-start;
+            margin: 15px 0;
+        }
+        .step-icon {
+            font-size: 24px;
+            margin-right: 15px;
+            min-width: 30px;
+        }
+        .step-content {
+            flex: 1;
+        }
+        .step-title {
+            font-weight: 600;
+            margin-bottom: 5px;
+            color: #fff;
+        }
+        .step-description {
+            font-size: 14px;
+            color: rgba(255, 255, 255, 0.7);
+        }
+        .status-complete { color: #10b981; }
+        .status-pending { color: #f59e0b; }
+        .status-incomplete { color: #ef4444; }
+    </style>
+</head>
+<body class="profile-setup-page">
+    <div class="verification-container">
+        <div class="verification-box">
+            <div class="status-icon" id="statusIcon">⏳</div>
+            <h1 class="status-title" id="statusTitle">Verification In Progress</h1>
+            <p class="status-message" id="statusMessage">
+                Your profile has been submitted for review. We'll verify your account shortly.
+            </p>
+
+            <div class="verification-steps">
+                <div class="verification-step">
+                    <div class="step-icon" id="emailIcon">✅</div>
+                    <div class="step-content">
+                        <div class="step-title">Email Verification</div>
+                        <div class="step-description" id="emailStatus">Your email has been verified</div>
+                    </div>
+                </div>
+
+                <div class="verification-step">
+                    <div class="step-icon" id="profileIcon">✅</div>
+                    <div class="step-content">
+                        <div class="step-title">Profile Completion</div>
+                        <div class="step-description" id="profileStatus">Your profile is complete</div>
+                    </div>
+                </div>
+
+                <div class="verification-step">
+                    <div class="step-icon" id="identityIcon">⏳</div>
+                    <div class="step-content">
+                        <div class="step-title">Identity Verification</div>
+                        <div class="step-description" id="identityStatus">Pending admin review</div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="actionButtons"></div>
+
+            <p style="font-size: 14px; color: rgba(255, 255, 255, 0.5); margin-top: 20px;">
+                Verification usually takes a few minutes to a few hours.<br>
+                You'll receive an email once your account is approved.
+            </p>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="/js/supabase.js"></script>
+    <script>
+        let currentUser = null;
+        let profile = null;
+
+        async function checkVerificationStatus() {
+            currentUser = await SupabaseHelper.getCurrentUser();
+            
+            if (!currentUser) {
+                window.location.href = '/login';
+                return;
+            }
+
+            profile = await SupabaseHelper.getUserProfile(currentUser.id);
+            
+            if (!profile) {
+                window.location.href = '/profile';
+                return;
+            }
+
+            // Update UI based on verification status
+            updateUI();
+        }
+
+        function updateUI() {
+            const statusIcon = document.getElementById('statusIcon');
+            const statusTitle = document.getElementById('statusTitle');
+            const statusMessage = document.getElementById('statusMessage');
+            const actionButtons = document.getElementById('actionButtons');
+
+            const emailIcon = document.getElementById('emailIcon');
+            const emailStatus = document.getElementById('emailStatus');
+            const profileIcon = document.getElementById('profileIcon');
+            const profileStatus = document.getElementById('profileStatus');
+            const identityIcon = document.getElementById('identityIcon');
+            const identityStatus = document.getElementById('identityStatus');
+
+            // Email verification status
+            if (currentUser.email_confirmed_at) {
+                emailIcon.textContent = '✅';
+                emailIcon.className = 'step-icon status-complete';
+                emailStatus.textContent = 'Your email has been verified';
+            } else {
+                emailIcon.textContent = '⏳';
+                emailIcon.className = 'step-icon status-pending';
+                emailStatus.textContent = 'Please check your email and click the verification link';
+            }
+
+            // Profile completion status
+            if (profile.is_profile_complete) {
+                profileIcon.textContent = '✅';
+                profileIcon.className = 'step-icon status-complete';
+                profileStatus.textContent = 'Your profile is complete';
+            } else {
+                profileIcon.textContent = '❌';
+                profileIcon.className = 'step-icon status-incomplete';
+                profileStatus.textContent = 'Please complete your profile';
+                actionButtons.innerHTML = '<a href="/profile" class="btn btn-primary btn-full">Complete Profile</a>';
+                return;
+            }
+
+            // Identity verification status (account_status)
+            if (profile.account_status === 'active') {
+                identityIcon.textContent = '✅';
+                identityIcon.className = 'step-icon status-complete';
+                identityStatus.textContent = 'Your identity has been verified';
+                
+                statusIcon.textContent = '✅';
+                statusTitle.textContent = 'Verification Complete!';
+                statusMessage.textContent = 'Your account is fully verified. You can now start meeting new people on Bliend Chat!';
+                
+                actionButtons.innerHTML = '<a href="/dashboard" class="btn btn-primary btn-large" style="margin-top: 20px;">Go to Dashboard</a>';
+            } else if (profile.account_status === 'suspended' || profile.account_status === 'banned') {
+                identityIcon.textContent = '❌';
+                identityIcon.className = 'step-icon status-incomplete';
+                identityStatus.textContent = 'Your account has been suspended';
+                
+                statusIcon.textContent = '❌';
+                statusTitle.textContent = 'Account Suspended';
+                statusMessage.textContent = 'Your account has been suspended. Please contact support for more information.';
+                
+                actionButtons.innerHTML = '<a href="mailto:support@bliendchat.com" class="btn btn-secondary" style="margin-top: 20px;">Contact Support</a>';
+            } else {
+                // Pending verification
+                identityIcon.textContent = '⏳';
+                identityIcon.className = 'step-icon status-pending';
+                identityStatus.textContent = 'Pending admin review (usually takes a few minutes to a few hours)';
+                
+                statusIcon.textContent = '⏳';
+                statusTitle.textContent = 'Verification In Progress';
+                statusMessage.textContent = 'Your profile has been submitted for review. We\'ll verify your account shortly and send you an email once approved.';
+                
+                actionButtons.innerHTML = `
+                    <button onclick="checkVerificationStatus()" class="btn btn-secondary" style="margin-top: 20px;">Refresh Status</button>
+                    <a href="/dashboard" class="btn btn-primary" style="margin-top: 20px; margin-left: 10px;">Go to Dashboard (Limited Access)</a>
+                `;
+            }
+        }
+
+        // Check status on load
+        document.addEventListener('DOMContentLoaded', () => {
+            checkVerificationStatus();
+        });
+
+        // Auto-refresh every 30 seconds
+        setInterval(checkVerificationStatus, 30000);
+    </script>
+</body>
+</html>

@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - Bliend Chat</title>
+    <link rel="icon" type="image/png" href="/logo.png">
+    <link rel="apple-touch-icon" href="/logo.png">
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body class="dashboard-page">
+    <!-- Navigation -->
+    <nav class="navbar dashboard-nav">
+        <div class="container">
+            <div class="nav-brand">
+                <img src="/logo.png" alt="Bliend Chat Logo" class="logo-image">
+                <h1 class="logo">Bliend Chat</h1>
+            </div>
+            <div class="nav-links">
+                <span id="userName" class="user-name"></span>
+                <button id="logoutBtn" class="btn btn-secondary">Logout</button>
+            </div>
+        </div>
+    </nav>
+
+    <div class="dashboard-container">
+        <div class="dashboard-content">
+            <div class="welcome-section">
+                <h1>Welcome, <span id="welcomeName"></span>!</h1>
+                <p>Ready to meet someone new?</p>
+            </div>
+
+            <div id="banNotice" class="ban-notice" style="display: none;">
+                <h3>Your account is suspended</h3>
+                <p id="banMessage"></p>
+                <p id="banExpiry"></p>
+            </div>
+
+            <div id="startSection" class="start-section">
+                <div class="start-card">
+                    <div class="start-icon">🎥</div>
+                    <h2>Start Video Chat</h2>
+                    <p>Connect with a random stranger anywhere in the world</p>
+                    <a href="/video-chat" class="btn btn-large btn-gradient">Start Matching</a>
+                </div>
+            </div>
+
+            <div class="dashboard-stats">
+                <div class="stat-card">
+                    <div class="stat-icon">👥</div>
+                    <div class="stat-info">
+                        <h3 id="onlineUsers">Loading...</h3>
+                        <p>Users Online</p>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">🌍</div>
+                    <div class="stat-info">
+                        <h3>Global</h3>
+                        <p>Reach</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="dashboard-info">
+                <h3>How to Use Bliend Chat</h3>
+                <ul>
+                    <li><strong>Click "Start Matching"</strong> to begin searching for a random video chat partner</li>
+                    <li><strong>Wait</strong> while we find someone for you (usually takes a few seconds)</li>
+                    <li><strong>Chat</strong> with the person via video and audio</li>
+                    <li><strong>Click "Next"</strong> to skip and find someone new</li>
+                    <li><strong>Report</strong> anyone behaving inappropriately</li>
+                </ul>
+            </div>
+
+            <div class="dashboard-safety">
+                <h3>⚠️ Safety Reminders</h3>
+                <ul>
+                    <li>Never share personal information (address, phone number, financial details)</li>
+                    <li>Report and block users who behave inappropriately</li>
+                    <li>Your conversations are private and not recorded</li>
+                    <li>Be respectful and follow our <a href="/guidelines">Community Guidelines</a></li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="/js/supabase.js"></script>
+    <script src="/js/auth.js"></script>
+    <script src="/js/matching-fixed.js"></script>
+    <script src="/js/reports.js"></script>
+    <script>
+        let currentUser = null;
+        let heartbeatInterval = null;
+
+        // Initialize dashboard
+        document.addEventListener('DOMContentLoaded', async () => {
+            currentUser = await SupabaseHelper.checkAuth(true);
+            if (!currentUser) return;
+
+            // Load user profile
+            const profile = await SupabaseHelper.getUserProfile(currentUser.id);
+            if (!profile) return;
+
+            // Display user name
+            document.getElementById('userName').textContent = profile.name;
+            document.getElementById('welcomeName').textContent = profile.name;
+
+            // Check for active ban
+            const banStatus = await ReportHelper.getActiveBan();
+            if (banStatus.isBanned && banStatus.ban) {
+                displayBanNotice(banStatus.ban);
+            }
+
+            // Start heartbeat
+            heartbeatInterval = SupabaseHelper.startHeartbeat(currentUser.id);
+
+            // Load online users count (approximate)
+            loadOnlineUsersCount();
+
+            // Request notification permission
+            SupabaseHelper.requestNotificationPermission();
+        });
+
+        // Display ban notice
+        function displayBanNotice(ban) {
+            const banNotice = document.getElementById('banNotice');
+            const banMessage = document.getElementById('banMessage');
+            const banExpiry = document.getElementById('banExpiry');
+            const startSection = document.getElementById('startSection');
+
+            banNotice.style.display = 'block';
+            startSection.style.display = 'none';
+
+            banMessage.textContent = `Reason: ${ban.reason}`;
+
+            if (ban.expires_at) {
+                const expiryDate = new Date(ban.expires_at);
+                banExpiry.textContent = `Your account will be restored on ${expiryDate.toLocaleString()}`;
+            } else {
+                banExpiry.textContent = 'This is a permanent ban. Please contact support if you believe this is a mistake.';
+            }
+        }
+
+        // Load online users count
+        async function loadOnlineUsersCount() {
+            try {
+                const count = await MatchingHelper.getOnlineUsersCount();
+                const displayCount = (count !== null && count !== undefined) ? count : 0;
+                document.getElementById('onlineUsers').textContent = displayCount;
+                console.log('[Dashboard] Online users:', displayCount);
+            } catch (error) {
+                console.error('[Dashboard] Error loading online users:', error);
+                document.getElementById('onlineUsers').textContent = '0';
+            }
+        }
+
+        // Logout
+        document.getElementById('logoutBtn').addEventListener('click', async () => {
+            if (heartbeatInterval) {
+                clearInterval(heartbeatInterval);
+            }
+            await SupabaseHelper.logout();
+        });
+
+        // Cleanup on page unload
+        window.addEventListener('beforeunload', () => {
+            if (heartbeatInterval) {
+                clearInterval(heartbeatInterval);
+            }
+        });
+    </script>
+</body>
+</html>

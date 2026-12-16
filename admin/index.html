@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard - Bliend Chat</title>
+    <link rel="icon" type="image/png" href="/logo.png">
+    <link rel="apple-touch-icon" href="/logo.png">
+    <link rel="stylesheet" href="/css/style.css">
+    <style>
+        .admin-layout {
+            display: grid;
+            grid-template-columns: 250px 1fr;
+            min-height: 100vh;
+        }
+
+        .admin-sidebar {
+            background: var(--bg-darker);
+            border-right: 1px solid var(--border-color);
+            padding: 2rem 0;
+        }
+
+        .admin-sidebar h2 {
+            padding: 0 1.5rem;
+            margin-bottom: 2rem;
+            color: var(--primary-color);
+        }
+
+        .admin-menu {
+            list-style: none;
+        }
+
+        .admin-menu li a {
+            display: block;
+            padding: 1rem 1.5rem;
+            color: var(--text-secondary);
+            transition: all 0.2s;
+        }
+
+        .admin-menu li a:hover,
+        .admin-menu li a.active {
+            background: var(--bg-dark);
+            color: var(--primary-color);
+            border-left: 3px solid var(--primary-color);
+        }
+
+        .admin-content {
+            padding: 2rem;
+        }
+
+        .admin-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 2rem;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 3rem;
+        }
+
+        .stat-box {
+            background: var(--bg-light);
+            border: 1px solid var(--border-color);
+            border-radius: 0.5rem;
+            padding: 1.5rem;
+        }
+
+        .stat-box h3 {
+            font-size: 2rem;
+            color: var(--primary-color);
+            margin-bottom: 0.5rem;
+        }
+
+        .stat-box p {
+            color: var(--text-muted);
+            margin: 0;
+        }
+
+        .data-table {
+            width: 100%;
+            background: var(--bg-light);
+            border: 1px solid var(--border-color);
+            border-radius: 0.5rem;
+            overflow: hidden;
+        }
+
+        .data-table table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .data-table th,
+        .data-table td {
+            padding: 1rem;
+            text-align: left;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .data-table th {
+            background: var(--bg-dark);
+            font-weight: 600;
+            color: var(--text-secondary);
+        }
+
+        .data-table tr:last-child td {
+            border-bottom: none;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 0.25rem 0.75rem;
+            border-radius: 1rem;
+            font-size: 0.875rem;
+            font-weight: 600;
+        }
+
+        .badge-success {
+            background: rgba(16, 185, 129, 0.2);
+            color: var(--success-color);
+        }
+
+        .badge-warning {
+            background: rgba(245, 158, 11, 0.2);
+            color: var(--warning-color);
+        }
+
+        .badge-danger {
+            background: rgba(239, 68, 68, 0.2);
+            color: var(--error-color);
+        }
+    </style>
+</head>
+<body>
+    <div class="admin-layout">
+        <!-- Sidebar -->
+        <div class="admin-sidebar">
+            <div style="text-align: center; padding: 0 1rem 1rem;">
+                <img src="/logo.png" alt="Bliend Chat Logo" style="width: 80px; height: auto; margin-bottom: 0.5rem;">
+            </div>
+            <h2>Admin Panel</h2>
+            <ul class="admin-menu">
+                <li><a href="/admin" class="active">Dashboard</a></li>
+                <li><a href="/admin/users">Users</a></li>
+                <li><a href="/admin/reports">Reports</a></li>
+                <li><a href="/admin/settings">Settings</a></li>
+                <li><a href="/dashboard">Back to Site</a></li>
+            </ul>
+        </div>
+
+        <!-- Main Content -->
+        <div class="admin-content">
+            <div class="admin-header">
+                <h1>Admin Dashboard</h1>
+                <button id="logoutBtn" class="btn btn-secondary">Logout</button>
+            </div>
+
+            <div id="errorMessage" class="error-message" style="display: none;"></div>
+
+            <!-- Stats -->
+            <div class="stats-grid">
+                <div class="stat-box">
+                    <h3 id="totalUsers">-</h3>
+                    <p>Total Users</p>
+                </div>
+                <div class="stat-box">
+                    <h3 id="onlineUsers">-</h3>
+                    <p>Online Now</p>
+                </div>
+                <div class="stat-box">
+                    <h3 id="suspendedUsers">-</h3>
+                    <p>Suspended</p>
+                </div>
+                <div class="stat-box">
+                    <h3 id="pendingReports">-</h3>
+                    <p>Pending Reports</p>
+                </div>
+            </div>
+
+            <!-- Recent Activity -->
+            <h2>Recent Reports</h2>
+            <div class="data-table">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Reported User</th>
+                            <th>Reason</th>
+                            <th>Status</th>
+                            <th>Date</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="reportsTable">
+                        <tr>
+                            <td colspan="5" style="text-align: center;">Loading...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="/js/supabase.js"></script>
+    <script src="/js/auth.js"></script>
+    <script>
+        let currentUser = null;
+
+        // Check admin access
+        async function checkAdminAccess() {
+            const user = await SupabaseHelper.getCurrentUser();
+            if (!user) {
+                window.location.href = '/login';
+                return false;
+            }
+
+            // Check if user is admin
+            const { data, error } = await supabase
+                .from('admin_roles')
+                .select('*')
+                .eq('user_id', user.id)
+                .single();
+
+            if (error || !data) {
+                alert('Access denied. Admin privileges required.');
+                window.location.href = '/dashboard';
+                return false;
+            }
+
+            return true;
+        }
+
+        // Load stats
+        async function loadStats() {
+            try {
+                // Total users
+                const { count: totalCount } = await supabase
+                    .from('profiles')
+                    .select('*', { count: 'exact', head: true });
+                document.getElementById('totalUsers').textContent = totalCount || 0;
+
+                // Online users (active in last 2 minutes)
+                const twoMinutesAgo = new Date(Date.now() - 120000).toISOString();
+                const { count: onlineCount } = await supabase
+                    .from('active_sessions')
+                    .select('*', { count: 'exact', head: true })
+                    .gte('last_heartbeat', twoMinutesAgo);
+                document.getElementById('onlineUsers').textContent = onlineCount || 0;
+
+                // Suspended users
+                const { count: suspendedCount } = await supabase
+                    .from('profiles')
+                    .select('*', { count: 'exact', head: true })
+                    .eq('account_status', 'suspended');
+                document.getElementById('suspendedUsers').textContent = suspendedCount || 0;
+
+                // Pending reports
+                const { count: reportsCount } = await supabase
+                    .from('reports')
+                    .select('*', { count: 'exact', head: true })
+                    .eq('status', 'pending');
+                document.getElementById('pendingReports').textContent = reportsCount || 0;
+            } catch (error) {
+                console.error('Error loading stats:', error);
+            }
+        }
+
+        // Load recent reports
+        async function loadRecentReports() {
+            try {
+                const { data, error } = await supabase
+                    .from('reports')
+                    .select(`
+                        id,
+                        reason,
+                        status,
+                        created_at,
+                        profiles:reported_user_id (name)
+                    `)
+                    .order('created_at', { ascending: false })
+                    .limit(10);
+
+                if (error) throw error;
+
+                const tbody = document.getElementById('reportsTable');
+                
+                if (!data || data.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="5" style="text-align: center;">No reports found</td></tr>';
+                    return;
+                }
+
+                tbody.innerHTML = data.map(report => `
+                    <tr>
+                        <td>${report.profiles?.name || 'Unknown'}</td>
+                        <td>${report.reason.replace(/_/g, ' ')}</td>
+                        <td><span class="badge badge-${report.status === 'pending' ? 'warning' : 'success'}">${report.status}</span></td>
+                        <td>${new Date(report.created_at).toLocaleDateString()}</td>
+                        <td><a href="/admin/reports" class="btn btn-secondary" style="padding: 0.5rem 1rem; font-size: 0.875rem;">View</a></td>
+                    </tr>
+                `).join('');
+            } catch (error) {
+                console.error('Error loading reports:', error);
+            }
+        }
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', async () => {
+            const hasAccess = await checkAdminAccess();
+            if (!hasAccess) return;
+
+            await loadStats();
+            await loadRecentReports();
+
+            // Refresh stats every 30 seconds
+            setInterval(loadStats, 30000);
+        });
+
+        // Logout
+        document.getElementById('logoutBtn').addEventListener('click', async () => {
+            await SupabaseHelper.logout();
+        });
+    </script>
+</body>
+</html>

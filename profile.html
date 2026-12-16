@@ -1,0 +1,1048 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Complete Profile - Bliend Chat</title>
+    <link rel="icon" type="image/png" href="/logo.png">
+    <link rel="apple-touch-icon" href="/logo.png">
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body class="profile-setup-page">
+    <div class="profile-container">
+        <div class="profile-box">
+            <div class="auth-logo">
+                <img src="/logo.png" alt="Bliend Chat Logo" class="logo-image-auth">
+            </div>
+            <h1 class="profile-title">Complete Your Profile</h1>
+            <p class="profile-subtitle">Tell us a bit about yourself</p>
+
+            <div id="errorMessage" class="error-message" style="display: none;"></div>
+            <div id="successMessage" class="success-message" style="display: none;"></div>
+
+            <!-- Step 1: Basic Info -->
+            <div id="step1" class="profile-step">
+                <h2>Basic Information</h2>
+                <form id="profileForm" onsubmit="return false;">
+                    <div class="form-group">
+                        <label for="name">Name</label>
+                        <input type="text" id="name" name="name" required placeholder="Enter your name" maxlength="50" autocomplete="name">
+                    </div>
+
+                    <div class="form-group">
+                        <label>AI Gender Verification</label>
+                        <p style="color: var(--text-muted); font-size: 0.875rem; margin-bottom: 0.75rem;">
+                            Your gender will be detected using AI facial recognition
+                        </p>
+                        <button type="button" id="verifyGenderBtn" class="btn btn-secondary btn-full">
+                            📷 Click Here for AI Gender Verification
+                        </button>
+                        <div id="genderVerificationResult" style="display: none; margin-top: 0.75rem; padding: 1rem; border-radius: 0.5rem;"></div>
+                        <!-- Hidden inputs to store AI-detected gender -->
+                        <input type="hidden" id="gender" name="gender" value="">
+                        <input type="hidden" id="genderConfidence" name="genderConfidence" value="">
+                        <input type="hidden" id="genderVerified" name="genderVerified" value="false">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="dob">Date of Birth</label>
+                        <input type="date" id="dob" name="dob" required autocomplete="bday">
+                        <small class="form-hint">You must be 18 or older</small>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary btn-full" id="submitBtn">Continue to Verification</button>
+                </form>
+            </div>
+
+            <!-- Step 2: Camera Verification -->
+            <div id="step2" class="profile-step" style="display: none;">
+                <h2>Camera Verification</h2>
+                <p class="step-description">Please allow camera access and position your face in the center</p>
+
+                <div class="camera-container">
+                    <video id="cameraPreview" autoplay playsinline></video>
+                    <div id="verificationOverlay" class="verification-overlay">
+                        <p id="verificationStatus">Initializing camera...</p>
+                    </div>
+                </div>
+
+                <div class="camera-controls">
+                    <button id="startVerification" class="btn btn-primary">Start Verification</button>
+                    <button id="skipVerification" class="btn btn-secondary">Skip for Now</button>
+                </div>
+            </div>
+
+            <!-- Step 3: Complete -->
+            <div id="step3" class="profile-step" style="display: none;">
+                <h2>All Set!</h2>
+                <p class="step-description">Your profile is complete. You can now start meeting new people.</p>
+                <a href="/dashboard" class="btn btn-primary btn-full">Go to Dashboard</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- AI Gender Verification Modal -->
+    <div id="genderVerificationModal" class="modal" style="display: none;">
+        <div class="modal-content" style="max-width: 700px;">
+            <h2 style="text-align: center; margin-bottom: 1rem;">AI Gender Detection</h2>
+            <p style="text-align: center; color: var(--text-secondary); margin-bottom: 1.5rem;">
+                Face-api.js will analyze your facial appearance
+            </p>
+            
+            <div id="verificationSteps" style="margin-bottom: 1.5rem;">
+                <div style="text-align: center; margin-bottom: 1rem;">
+                    <p id="verificationInstruction" style="font-size: 1.25rem; font-weight: 600; color: var(--text-primary); padding: 1rem; background: var(--bg-dark); border-radius: 0.5rem; min-height: 3rem; display: flex; align-items: center; justify-content: center;">Starting detection...</p>
+                    <div class="loader" id="verificationLoader" style="margin: 1rem auto;"></div>
+                </div>
+            </div>
+            
+            <div class="camera-container" style="margin-bottom: 1.5rem;">
+                <video id="genderVerificationVideo" autoplay playsinline style="width: 100%; border-radius: 0.5rem; background: var(--bg-dark);"></video>
+            </div>
+            
+            <div id="genderResult" style="display: none; padding: 1.5rem; background: var(--bg-dark); border-radius: 0.5rem; margin-bottom: 1.5rem;">
+                <h3 style="margin-bottom: 1rem; text-align: center;">AI Detection Result</h3>
+                <div style="text-align: center; margin-bottom: 1rem;">
+                    <div style="color: var(--text-muted); font-size: 0.875rem;">Detected Gender</div>
+                    <div id="detectedGenderDisplay" style="font-size: 2rem; font-weight: bold; margin-top: 0.25rem; color: var(--primary-color);">-</div>
+                </div>
+                <div style="text-align: center; margin-bottom: 1rem;">
+                    <div style="color: var(--text-muted); font-size: 0.875rem;">Model Confidence</div>
+                    <div id="confidenceDisplay" style="font-size: 2rem; font-weight: bold; margin-top: 0.25rem;">-</div>
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; font-size: 0.875rem; margin-bottom: 1rem;">
+                    <div style="text-align: center; padding: 0.5rem; background: rgba(99, 102, 241, 0.1); border-radius: 0.25rem;">
+                        Male: <span id="maleConfidence">-</span>%
+                    </div>
+                    <div style="text-align: center; padding: 0.5rem; background: rgba(236, 72, 153, 0.1); border-radius: 0.25rem;">
+                        Female: <span id="femaleConfidence">-</span>%
+                    </div>
+                </div>
+                <div id="matchStatus" style="margin-top: 1rem; padding: 1rem; border-radius: 0.5rem; text-align: center; font-weight: 600;"></div>
+            </div>
+            
+            <div class="modal-actions">
+                <button type="button" id="cancelVerificationBtn" class="btn btn-secondary">Cancel</button>
+                <button type="button" id="retryVerificationBtn" class="btn btn-secondary" style="display: none;">Retry Detection</button>
+                <button type="button" id="acceptVerificationBtn" class="btn btn-primary" style="display: none;">Accept Result</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.12/dist/face-api.min.js"></script>
+    
+    <!-- Configure TensorFlow.js WASM paths IMMEDIATELY after face-api loads -->
+    <script>
+        // face-api.js bundles TensorFlow.js which tries to load WASM from CDN by default
+        // We MUST configure it to use local WASM files BEFORE any models load
+        (function() {
+            console.log('[WASM Init] Configuring TensorFlow.js WASM paths for face-api.js...');
+            
+            if (typeof faceapi === 'undefined') {
+                console.error('[WASM Init] face-api.js not loaded!');
+                return;
+            }
+            
+            if (!faceapi.tf) {
+                console.error('[WASM Init] face-api.js TensorFlow.js instance not found!');
+                return;
+            }
+            
+            // Set WASM paths to our local files
+            const wasmPath = '/open-face-liveness/vendor/tfjs-wasm/';
+            
+            try {
+                // face-api.js exposes TensorFlow.js as faceapi.tf
+                // Try different APIs depending on version
+                if (faceapi.tf.wasm && typeof faceapi.tf.wasm.setWasmPaths === 'function') {
+                    faceapi.tf.wasm.setWasmPaths(wasmPath);
+                    console.log('[WASM Init] ✓ Configured via faceapi.tf.wasm.setWasmPaths()');
+                } else if (typeof faceapi.tf.setWasmPaths === 'function') {
+                    faceapi.tf.setWasmPaths(wasmPath);
+                    console.log('[WASM Init] ✓ Configured via faceapi.tf.setWasmPaths()');
+                } else {
+                    console.error('[WASM Init] ✗ No setWasmPaths method found!');
+                    console.log('[WASM Init] Available methods:', Object.keys(faceapi.tf));
+                }
+                
+                console.log('[WASM Init] WASM files will be loaded from:', wasmPath);
+                
+            } catch (error) {
+                console.error('[WASM Init] ✗ Error configuring WASM paths:', error);
+            }
+        })();
+    </script>
+    
+    <script src="/js/supabase.js"></script>
+    <script src="/js/auth.js"></script>
+    <script src="/js/profile.js"></script>
+    <!-- Browser-compatible liveness detection (no bundler required) -->
+    <script src="/js/liveness-detection.js"></script>
+    <script src="/js/unified-verification-fixed.js"></script>
+    <script>
+        let currentUser = null;
+        let cameraStream = null;
+        let verificationStream = null;
+        let isSubmitting = false;
+        let genderVerified = false;
+        let verificationResult = null;
+        
+        // Minimum confidence threshold
+        const MIN_CONFIDENCE_THRESHOLD = 50;
+
+        // Form state management
+        const formState = {
+            name: '',
+            gender: '',
+            dob: ''
+        };
+
+        const errorMessage = document.getElementById('errorMessage');
+        const successMessage = document.getElementById('successMessage');
+        const profileForm = document.getElementById('profileForm');
+        const submitBtn = document.getElementById('submitBtn');
+        const cameraPreview = document.getElementById('cameraPreview');
+        const verificationStatus = document.getElementById('verificationStatus');
+        const startVerificationBtn = document.getElementById('startVerification');
+        const skipVerificationBtn = document.getElementById('skipVerification');
+        
+        // Gender verification elements
+        const verifyGenderBtn = document.getElementById('verifyGenderBtn');
+        const genderVerificationModal = document.getElementById('genderVerificationModal');
+        const genderVerificationVideo = document.getElementById('genderVerificationVideo');
+        const verificationInstruction = document.getElementById('verificationInstruction');
+        const verificationLoader = document.getElementById('verificationLoader');
+        const genderResult = document.getElementById('genderResult');
+        const cancelVerificationBtn = document.getElementById('cancelVerificationBtn');
+        const retryVerificationBtn = document.getElementById('retryVerificationBtn');
+        const acceptVerificationBtn = document.getElementById('acceptVerificationBtn');
+        const genderVerificationResult = document.getElementById('genderVerificationResult');
+        
+        // Hidden inputs for AI-detected gender
+        const genderInput = document.getElementById('gender');
+        const genderConfidenceInput = document.getElementById('genderConfidence');
+        const genderVerifiedInput = document.getElementById('genderVerified');
+
+        // Disable submit button until page is fully loaded
+        if (submitBtn) {
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Loading...';
+        }
+
+        // Show error message
+        function showError(message) {
+            console.error('❌ Error:', message);
+            errorMessage.textContent = message;
+            errorMessage.style.display = 'block';
+            successMessage.style.display = 'none';
+            window.scrollTo(0, 0);
+        }
+
+        // Show success message
+        function showSuccess(message) {
+            console.log('✅ Success:', message);
+            successMessage.textContent = message;
+            successMessage.style.display = 'block';
+            errorMessage.style.display = 'none';
+            window.scrollTo(0, 0);
+        }
+
+        // Show step
+        function showStep(stepNumber) {
+            console.log('📍 Navigating to step:', stepNumber);
+            document.querySelectorAll('.profile-step').forEach(step => {
+                step.style.display = 'none';
+            });
+            document.getElementById(`step${stepNumber}`).style.display = 'block';
+        }
+
+        // Save form state to prevent data loss
+        function saveFormState() {
+            formState.name = document.getElementById('name').value.trim();
+            formState.gender = document.getElementById('gender').value;
+            formState.dob = document.getElementById('dob').value;
+            
+            // Persist to sessionStorage for page refresh
+            sessionStorage.setItem('profileFormState', JSON.stringify(formState));
+            console.log('💾 Form state saved:', formState);
+        }
+
+        // Restore form state
+        function restoreFormState() {
+            const savedState = sessionStorage.getItem('profileFormState');
+            if (savedState) {
+                try {
+                    const state = JSON.parse(savedState);
+                    console.log('📂 Restoring form state:', state);
+                    
+                    if (state.name) document.getElementById('name').value = state.name;
+                    if (state.gender) document.getElementById('gender').value = state.gender;
+                    if (state.dob) document.getElementById('dob').value = state.dob;
+                    
+                    Object.assign(formState, state);
+                } catch (e) {
+                    console.error('Failed to restore form state:', e);
+                }
+            }
+        }
+
+        // Handle profile form submission
+        profileForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            e.stopPropagation(); // Prevent event bubbling
+
+            console.log('📋 Form submit event triggered');
+
+            // Prevent double submission
+            if (isSubmitting) {
+                console.log('⚠️ Already submitting, please wait...');
+                return false;
+            }
+
+            // Check if ProfileHelper is loaded
+            if (!window.ProfileHelper || typeof window.ProfileHelper.updateUserProfile !== 'function') {
+                console.error('❌ ProfileHelper not loaded');
+                showError('Profile system not ready. Please refresh the page.');
+                return false;
+            }
+
+            // Check if user is authenticated
+            if (!currentUser) {
+                console.error('❌ No authenticated user');
+                showError('You must be logged in to complete your profile. Redirecting...');
+                setTimeout(() => {
+                    window.location.href = '/login';
+                }, 2000);
+                return false;
+            }
+
+            // Save form state first
+            saveFormState();
+
+            const name = formState.name;
+            const dob = formState.dob;
+
+            console.log('📋 Form submission data (before AI validation):', { name, dob });
+
+            // Client-side validation
+            if (!name || name.trim().length === 0) {
+                showError('Please enter your name');
+                return false;
+            }
+
+            // Check if gender was verified by AI
+            if (!genderVerified || !genderInput.value) {
+                showError('Please complete AI gender verification before continuing');
+                return false;
+            }
+
+            const gender = genderInput.value;
+            const confidence = parseFloat(genderConfidenceInput.value) || 0;
+
+            console.log('✅ AI-verified gender data:', { 
+                gender, 
+                confidence, 
+                genderVerified,
+                genderInputElement: genderInput,
+                actualValue: genderInput.value,
+                valueType: typeof genderInput.value
+            });
+
+            // Validate gender format (should be lowercase: 'male' or 'female')
+            if (!gender || (gender !== 'male' && gender !== 'female')) {
+                console.error('❌ Gender validation failed:', {
+                    received: gender,
+                    expected: 'male or female (lowercase)',
+                    genderVerified: genderVerified
+                });
+                showError(`Invalid gender detected: "${gender}". Expected "male" or "female". Please retry AI verification.`);
+                return false;
+            }
+            
+            // Verify confidence threshold
+            if (confidence < MIN_CONFIDENCE_THRESHOLD) {
+                showError(`AI confidence too low (${confidence}%). Please retry verification for better accuracy`);
+                return false;
+            }
+
+            if (!dob) {
+                showError('Please enter your date of birth');
+                return false;
+            }
+
+            // Show loading state
+            const originalText = submitBtn.textContent;
+            submitBtn.textContent = 'Saving...';
+            submitBtn.disabled = true;
+            isSubmitting = true;
+
+            console.log('🔒 Form locked, starting submission...');
+
+            try {
+                console.log('🚀 Calling ProfileHelper.updateUserProfile...');
+                
+                // Update profile with unified verification data (gender + liveness)
+                const profileData = {
+                    name: name.trim(),
+                    gender: gender,
+                    date_of_birth: dob
+                };
+                
+                // Add gender detection metadata if available
+                if (window.faceApiMetadata) {
+                    // Gender detection fields (these columns exist in database)
+                    profileData.gender_model = window.faceApiMetadata.model;
+                    profileData.gender_probability = window.faceApiMetadata.probability;
+                    profileData.gender_detection_frames = window.faceApiMetadata.framesAnalyzed;
+                    profileData.gender_estimated_at = new Date().toISOString();
+                    
+                    // Note: Liveness verification fields are stored in metadata but not sent to database
+                    // The database schema only has gender detection columns, not liveness columns
+                    // Liveness data is logged for debugging but not persisted
+                    console.log('📊 Gender detection metadata:', {
+                        model: window.faceApiMetadata.model,
+                        probability: window.faceApiMetadata.probability,
+                        framesAnalyzed: window.faceApiMetadata.framesAnalyzed
+                    });
+                    
+                    console.log('🔒 Liveness verification completed (not persisted to database):', {
+                        livenessVerified: window.faceApiMetadata.livenessVerified,
+                        realScore: window.faceApiMetadata.livenessRealScore,
+                        blinkDetected: window.faceApiMetadata.livenessBlinkDetected,
+                        leftTurnDetected: window.faceApiMetadata.livenessLeftTurnDetected,
+                        rightTurnDetected: window.faceApiMetadata.livenessRightTurnDetected
+                    });
+                }
+                
+                const result = await ProfileHelper.updateUserProfile(profileData);
+
+                console.log('📬 Profile update result:', result);
+
+                if (result && result.success) {
+                    console.log('✅ Profile saved successfully');
+                    showSuccess('Profile saved successfully! Redirecting...');
+                    
+                    // Clear form state from session storage
+                    sessionStorage.removeItem('profileFormState');
+                    
+                    // Navigate to verification page
+                    console.log('🔄 Redirecting to verification page...');
+                    
+                    // Use a shorter timeout and ensure navigation happens
+                    setTimeout(() => {
+                        console.log('🚀 Executing redirect to /verification.html');
+                        window.location.href = '/verification';
+                    }, 1000);
+                } else {
+                    // Handle failure
+                    const errorMsg = (result && result.message) || 'Failed to save profile. Please try again.';
+                    console.error('❌ Profile save failed:', errorMsg);
+                    showError(errorMsg);
+                    
+                    // Restore button state
+                    submitBtn.textContent = originalText;
+                    submitBtn.disabled = false;
+                    isSubmitting = false;
+                }
+            } catch (error) {
+                console.error('❌ Exception during profile submission:', error);
+                console.error('Error details:', {
+                    message: error.message,
+                    stack: error.stack,
+                    error: error
+                });
+                
+                showError('An unexpected error occurred: ' + (error.message || 'Please try again.'));
+                
+                // Restore button state
+                submitBtn.textContent = originalText;
+                submitBtn.disabled = false;
+                isSubmitting = false;
+            }
+
+            return false; // Ensure form doesn't submit
+        });
+
+        // Save form on input change to prevent data loss
+        document.getElementById('name').addEventListener('input', saveFormState);
+        document.getElementById('gender').addEventListener('change', saveFormState);
+        document.getElementById('dob').addEventListener('change', saveFormState);
+
+        // Initialize camera
+        async function initCamera() {
+            verificationStatus.textContent = 'Requesting camera access...';
+            
+            const result = await ProfileHelper.requestCameraPermission();
+            
+            if (result.success) {
+                cameraStream = result.stream;
+                cameraPreview.srcObject = cameraStream;
+                verificationStatus.textContent = 'Camera ready. Click "Start Verification" when ready.';
+                startVerificationBtn.disabled = false;
+            } else {
+                verificationStatus.textContent = result.message;
+                startVerificationBtn.disabled = true;
+            }
+        }
+
+        // Start verification
+        startVerificationBtn.addEventListener('click', async () => {
+            if (!cameraStream) {
+                showError('Camera not ready');
+                return;
+            }
+
+            startVerificationBtn.disabled = true;
+            startVerificationBtn.textContent = 'Verifying...';
+            verificationStatus.textContent = 'Detecting face...';
+
+            const result = await ProfileHelper.performFaceVerification(cameraPreview, {
+                onStep: (message) => {
+                    verificationStatus.textContent = message;
+                }
+            });
+
+            if (result.success) {
+                verificationStatus.textContent = 'Verification successful!';
+                ProfileHelper.stopCamera(cameraStream);
+                
+                setTimeout(() => {
+                    showStep(3);
+                }, 1500);
+            } else {
+                showError(result.message);
+                verificationStatus.textContent = 'Verification failed. Please try again.';
+                startVerificationBtn.disabled = false;
+                startVerificationBtn.textContent = 'Try Again';
+            }
+        });
+
+        // Skip verification
+        skipVerificationBtn.addEventListener('click', () => {
+            if (cameraStream) {
+                ProfileHelper.stopCamera(cameraStream);
+            }
+            showStep(3);
+        });
+        
+        // Open AI gender detection modal
+        verifyGenderBtn.addEventListener('click', async () => {
+            console.log('📷 Starting Unified AI Gender Verification (Liveness + Gender)');
+            
+            // Validate required fields before starting verification
+            const nameInput = document.getElementById('name');
+            const dobInput = document.getElementById('dob');
+            
+            if (!nameInput.value || nameInput.value.trim() === '') {
+                showError('Please enter your name before starting AI verification');
+                nameInput.focus();
+                return;
+            }
+            
+            if (!dobInput.value) {
+                showError('Please enter your date of birth before starting AI verification');
+                dobInput.focus();
+                return;
+            }
+            
+            // Validate age (must be 18+)
+            const birthDate = new Date(dobInput.value);
+            const today = new Date();
+            let age = today.getFullYear() - birthDate.getFullYear();
+            const monthDiff = today.getMonth() - birthDate.getMonth();
+            if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birthDate.getDate())) {
+                age--;
+            }
+            
+            if (age < 18) {
+                showError('You must be at least 18 years old. Your age: ' + age);
+                dobInput.focus();
+                return;
+            }
+            
+            // Show modal
+            genderVerificationModal.style.display = 'flex';
+            genderResult.style.display = 'none';
+            verificationLoader.style.display = 'block';
+            retryVerificationBtn.style.display = 'none';
+            acceptVerificationBtn.style.display = 'none';
+            
+            // Reset displays
+            document.getElementById('detectedGenderDisplay').textContent = '-';
+            document.getElementById('confidenceDisplay').textContent = '-';
+            document.getElementById('maleConfidence').textContent = '-';
+            document.getElementById('femaleConfidence').textContent = '-';
+            
+            // Initialize unified verification
+            verificationInstruction.textContent = 'Initializing...';
+            const verifier = new UnifiedVerification();
+            
+            try {
+                // Run full verification workflow
+                const result = await verifier.performFullVerification(
+                    genderVerificationVideo,
+                    {
+                        onStageChange: (stage, message) => {
+                            console.log(`[Stage ${stage}]`, message);
+                            verificationInstruction.textContent = message;
+                        },
+                        onProgress: (message) => {
+                            verificationInstruction.textContent = message;
+                            console.log('📍', message);
+                        },
+                        onLivenessInstruction: (instruction) => {
+                            // Show liveness challenge instructions with enhanced formatting
+                            const instructionText = instruction || 'Please follow the on-screen instructions';
+                            verificationInstruction.textContent = instructionText;
+                            verificationInstruction.style.fontSize = '1.5rem';
+                            verificationInstruction.style.fontWeight = 'bold';
+                            verificationInstruction.style.color = 'var(--primary-color)';
+                            console.log('🎯 Liveness instruction:', instructionText);
+                        }
+                    }
+                );
+                
+                console.log('✅ Full verification result:', result);
+                
+                // Store the stream for cleanup
+                verificationStream = verifier.cameraStream;
+                
+                // Show result
+                verificationLoader.style.display = 'none';
+                genderResult.style.display = 'block';
+                
+                if (result.success) {
+                    // Extract gender data - genderResult.result contains the detection data
+                    const genderData = result.genderResult.result;
+                    const detectedGender = genderData.gender;
+                    const probability = genderData.probability;
+                    const confidence = (probability * 100).toFixed(1);
+                    
+                    // Extract liveness data - details is at top level, not under analysis
+                    const livenessDetails = result.livenessResult.details;
+                    const spoofCheck = result.livenessResult.spoofCheck;
+                    
+                    // Calculate real score from spoof check
+                    // spoofCheck.confidence is the spoof confidence (high = spoofed)
+                    // so realScore is inverse
+                    const realScore = spoofCheck ? ((1 - spoofCheck.confidence) * 100).toFixed(1) : '95.0';
+                    
+                    console.log('📊 Extracted data:', {
+                        gender: detectedGender,
+                        confidence: confidence,
+                        livenessDetails: livenessDetails,
+                        spoofCheck: spoofCheck,
+                        realScore: realScore
+                    });
+                    
+                    // Store result for form submission
+                    verificationResult = {
+                        success: true,
+                        gender: detectedGender,
+                        probability: probability,
+                        confidence: confidence,
+                        framesAnalyzed: genderData.framesAnalyzed,
+                        model: genderData.model,
+                        livenessVerified: true,
+                        livenessDetails: livenessDetails,
+                        spoofCheck: spoofCheck,
+                        realScore: realScore
+                    };
+                    
+                    // Update UI
+                    document.getElementById('detectedGenderDisplay').textContent = 
+                        detectedGender.charAt(0).toUpperCase() + detectedGender.slice(1);
+                    document.getElementById('confidenceDisplay').textContent = confidence + '%';
+                    
+                    const malePercentage = detectedGender === 'Male' ? confidence : (100 - parseFloat(confidence)).toFixed(1);
+                    const femalePercentage = detectedGender === 'Female' ? confidence : (100 - parseFloat(confidence)).toFixed(1);
+                    
+                    document.getElementById('maleConfidence').textContent = malePercentage;
+                    document.getElementById('femaleConfidence').textContent = femalePercentage;
+                    
+                    const matchStatus = document.getElementById('matchStatus');
+                    const confidencePercent = parseFloat(confidence);
+                    
+                    if (confidencePercent >= MIN_CONFIDENCE_THRESHOLD) {
+                        matchStatus.textContent = `✅ Verification Complete: ${detectedGender} (${confidence}% confidence) | Liveness: ${realScore}% real`;
+                        matchStatus.style.background = 'rgba(16, 185, 129, 0.2)';
+                        matchStatus.style.border = '2px solid var(--success-color)';
+                        matchStatus.style.color = 'var(--success-color)';
+                        genderVerified = true;
+                    } else {
+                        matchStatus.textContent = `⚠️ Low confidence (${confidence}%). Liveness verified (${realScore}% real), but gender detection needs better conditions.`;
+                        matchStatus.style.background = 'rgba(245, 158, 11, 0.2)';
+                        matchStatus.style.border = '2px solid var(--warning-color)';
+                        matchStatus.style.color = 'var(--warning-color)';
+                        genderVerified = false;
+                    }
+                    
+                    verificationInstruction.textContent = 'Verification Complete! ✅';
+                    retryVerificationBtn.style.display = 'inline-block';
+                    acceptVerificationBtn.style.display = 'inline-block';
+                    acceptVerificationBtn.textContent = confidencePercent >= MIN_CONFIDENCE_THRESHOLD ? 'Accept Result' : 'Accept Anyway';
+                    
+                } else {
+                    // Verification failed
+                    verificationInstruction.textContent = 'Verification Failed';
+                    
+                    const matchStatus = document.getElementById('matchStatus');
+                    
+                    // Show detailed error information
+                    let errorMessage = `❌ Verification Failed`;
+                    
+                    if (result.error) {
+                        errorMessage += `\n\n${result.error}`;
+                    }
+                    
+                    if (result.component) {
+                        errorMessage += `\n\nFailed Component: ${result.component}`;
+                    }
+                    
+                    if (result.stage) {
+                        errorMessage += `\nStage: ${result.stage}`;
+                    }
+                    
+                    // Show specific failure details if available
+                    if (result.livenessResult && !result.livenessResult.success) {
+                        errorMessage += `\n\nLiveness: ${result.livenessResult.message || 'Failed'}`;
+                        if (result.livenessResult.details) {
+                            const details = result.livenessResult.details;
+                            errorMessage += `\n- Blink: ${details.blinkDetected ? '✓' : '✗'}`;
+                            errorMessage += `\n- Turn Left: ${details.leftTurnDetected ? '✓' : '✗'}`;
+                            errorMessage += `\n- Turn Right: ${details.rightTurnDetected ? '✓' : '✗'}`;
+                        }
+                    }
+                    
+                    if (result.genderResult && !result.genderResult.success) {
+                        errorMessage += `\n\nGender Detection: ${result.genderResult.error || 'Failed'}`;
+                    }
+                    
+                    console.error('❌ Verification failed:', errorMessage);
+                    
+                    matchStatus.textContent = errorMessage;
+                    matchStatus.style.background = 'rgba(239, 68, 68, 0.2)';
+                    matchStatus.style.border = '2px solid var(--danger-color)';
+                    matchStatus.style.color = 'var(--danger-color)';
+                    matchStatus.style.whiteSpace = 'pre-line';
+                    
+                    // Also show in result display area
+                    genderResult.style.display = 'block';
+                    document.getElementById('detectedGenderDisplay').textContent = '—';
+                    document.getElementById('confidenceDisplay').textContent = '—';
+                    
+                    showError(result.error || 'Verification failed');
+                    retryVerificationBtn.style.display = 'inline-block';
+                }
+                
+            } catch (error) {
+                console.error('❌ Verification error:', error);
+                verificationInstruction.textContent = 'Error';
+                verificationLoader.style.display = 'none';
+                
+                let message = 'Verification failed';
+                if (error.name === 'NotAllowedError') {
+                    message = 'Camera permission denied. Please allow camera access.';
+                } else if (error.name === 'NotFoundError') {
+                    message = 'No camera found. Please connect a camera.';
+                } else {
+                    message = 'Error: ' + error.message;
+                }
+                
+                showError(message);
+                retryVerificationBtn.style.display = 'inline-block';
+            } finally {
+                // Cleanup
+                verifier.cleanup();
+            }
+        });
+        
+        // Cancel verification
+        cancelVerificationBtn.addEventListener('click', () => {
+            if (verificationStream) {
+                verificationStream.getTracks().forEach(track => track.stop());
+                verificationStream = null;
+            }
+            genderVerificationModal.style.display = 'none';
+        });
+        
+        // Retry verification
+        retryVerificationBtn.addEventListener('click', () => {
+            if (verificationStream) {
+                verificationStream.getTracks().forEach(track => track.stop());
+                verificationStream = null;
+            }
+            genderVerificationModal.style.display = 'none';
+            
+            // Reopen verification
+            setTimeout(() => {
+                verifyGenderBtn.click();
+            }, 300);
+        });
+        
+        // Accept verification result
+        acceptVerificationBtn.addEventListener('click', () => {
+            if (verificationStream) {
+                verificationStream.getTracks().forEach(track => track.stop());
+                verificationStream = null;
+            }
+            genderVerificationModal.style.display = 'none';
+            
+            // Store unified verification result in hidden inputs
+            if (verificationResult) {
+                const detectedGender = verificationResult.gender;
+                const probability = verificationResult.probability;
+                const confidencePercent = verificationResult.confidence; // Already calculated as percentage
+                
+                // Normalize gender to lowercase for consistent internal format
+                // Model returns "Male" or "Female", we need "male" or "female"
+                const normalizedGender = String(detectedGender).trim().toLowerCase();
+                
+                console.log('🔄 Normalizing gender:', {
+                    original: detectedGender,
+                    normalized: normalizedGender
+                });
+                
+                genderInput.value = normalizedGender;
+                genderConfidenceInput.value = confidencePercent;
+                genderVerifiedInput.value = 'true';
+                genderVerified = true;
+                
+                // Extract liveness details safely
+                const livenessDetails = verificationResult.livenessDetails || {};
+                const spoofCheck = verificationResult.spoofCheck || {};
+                
+                // Store comprehensive metadata for Supabase (gender + liveness)
+                window.faceApiMetadata = {
+                    // Gender detection data
+                    model: verificationResult.model || 'face-api.js ageGenderNet',
+                    probability: probability,
+                    confidence: confidencePercent,
+                    framesAnalyzed: verificationResult.framesAnalyzed,
+                    
+                    // Liveness verification data
+                    livenessVerified: verificationResult.livenessVerified || false,
+                    livenessRealScore: verificationResult.realScore, // Pre-calculated real score
+                    livenessBlinkDetected: livenessDetails.blinkDetected || false,
+                    livenessLeftTurnDetected: livenessDetails.leftTurnDetected || false,
+                    livenessRightTurnDetected: livenessDetails.rightTurnDetected || false,
+                    livenessFramesAnalyzed: livenessDetails.framesAnalyzed || 0,
+                    livenessSpoofScore: livenessDetails.spoofScore || 0,
+                    livenessSpoofVariance: spoofCheck.variance || 0
+                };
+                
+                console.log('💾 Stored metadata for Supabase:', window.faceApiMetadata);
+                
+                // Show result badge in form
+                genderVerificationResult.style.display = 'block';
+                
+                if (parseFloat(confidencePercent) >= MIN_CONFIDENCE_THRESHOLD) {
+                    genderVerificationResult.style.background = 'rgba(16, 185, 129, 0.1)';
+                    genderVerificationResult.style.border = '1px solid var(--success-color)';
+                    genderVerificationResult.style.color = 'var(--success-color)';
+                    genderVerificationResult.innerHTML = `
+                        <div style="font-weight: 600; margin-bottom: 0.25rem;">✅ Gender Detected by ${verificationResult.model}</div>
+                        <div style="font-size: 0.875rem;">
+                            ${detectedGender} 
+                            (${confidencePercent}% confidence, ${verificationResult.framesAnalyzed} frames)
+                        </div>
+                    `;
+                } else {
+                    genderVerificationResult.style.background = 'rgba(245, 158, 11, 0.1)';
+                    genderVerificationResult.style.border = '1px solid var(--warning-color)';
+                    genderVerificationResult.style.color = 'var(--warning-color)';
+                    genderVerificationResult.innerHTML = `
+                        <div style="font-weight: 600; margin-bottom: 0.25rem;">⚠️ Low Confidence Detection</div>
+                        <div style="font-size: 0.875rem;">
+                            ${detectedGender} 
+                            (${confidencePercent}% - recommend retry)
+                        </div>
+                    `;
+                }
+                
+                console.log('✅ Verification accepted:', {
+                    genderOriginal: detectedGender,
+                    genderNormalized: normalizedGender,
+                    genderStoredInInput: genderInput.value,
+                    probability: probability,
+                    confidence: confidencePercent + '%',
+                    framesAnalyzed: verificationResult.framesAnalyzed,
+                    livenessVerified: verificationResult.livenessVerified,
+                    realScore: verificationResult.realScore + '%'
+                });
+            }
+        });
+
+        // Initialize page
+        document.addEventListener('DOMContentLoaded', async () => {
+            console.log('🚀 Profile page initializing...');
+            
+            // Check for OAuth errors in URL
+            const urlParams = new URLSearchParams(window.location.search);
+            const hashParams = new URLSearchParams(window.location.hash.substring(1));
+            
+            const oauthError = urlParams.get('error') || hashParams.get('error');
+            const errorDescription = urlParams.get('error_description') || hashParams.get('error_description');
+            const errorCode = urlParams.get('error_code') || hashParams.get('error_code');
+            
+            if (oauthError) {
+                console.error('❌ OAuth error detected:', { oauthError, errorCode, errorDescription });
+                
+                // Clear error from URL without reloading page FIRST
+                const cleanUrl = window.location.pathname;
+                window.history.replaceState({}, document.title, cleanUrl);
+                
+                // Show user-friendly error message
+                let errorMsg = 'Google Sign-In Error: ';
+                
+                if (oauthError === 'server_error' || errorCode === 'unexpected_failure') {
+                    if (errorDescription && errorDescription.includes('exchange')) {
+                        errorMsg += 'Google OAuth is not configured in Supabase. Please use email signup instead to create your account.';
+                    } else {
+                        errorMsg += 'Authentication server error. Please use email signup instead.';
+                    }
+                } else if (oauthError === 'access_denied') {
+                    errorMsg += 'You cancelled the Google sign-in. Please use email signup instead.';
+                } else {
+                    errorMsg += (errorDescription || 'Google sign-in failed. Please use email signup instead.');
+                }
+                
+                showError(errorMsg);
+                
+                // Redirect to signup page after showing error
+                setTimeout(() => {
+                    console.log('🔄 Redirecting to signup page...');
+                    window.location.href = '/signup';
+                }, 3000);
+                
+                return; // Stop profile page initialization
+            }
+            
+            // Handle OAuth callback - check for session
+            console.log('🔐 Checking authentication state...');
+            
+            // Wait for Supabase client to initialize
+            let attempts = 0;
+            while (!window.supabaseClient && attempts < 10) {
+                console.log('⏳ Waiting for Supabase client...');
+                await new Promise(resolve => setTimeout(resolve, 100));
+                attempts++;
+            }
+            
+            if (!window.supabaseClient) {
+                console.error('❌ Supabase client failed to initialize');
+                showError('Failed to initialize. Please refresh the page.');
+                return;
+            }
+            
+            // If there's a hash fragment, this might be an OAuth callback
+            if (window.location.hash && !oauthError) {
+                console.log('🔗 OAuth callback detected in URL hash');
+                try {
+                    const { data, error } = await window.supabaseClient.auth.getSession();
+                    if (error) {
+                        console.error('❌ Error getting session from hash:', error);
+                    } else if (data?.session) {
+                        console.log('✅ Session restored from OAuth callback:', data.session.user.email);
+                    }
+                } catch (e) {
+                    console.error('❌ Failed to handle OAuth callback:', e);
+                }
+            }
+            
+            // Get current user
+            try {
+                currentUser = await SupabaseHelper.getCurrentUser();
+                console.log('👤 Current user:', currentUser ? currentUser.email : 'None');
+            } catch (error) {
+                console.error('❌ Error getting current user:', error);
+            }
+            
+            if (!currentUser) {
+                console.log('❌ No authenticated user, redirecting to login...');
+                // Don't redirect immediately if there's an OAuth error - show the error first
+                if (!oauthError) {
+                    setTimeout(() => {
+                        window.location.href = '/login';
+                    }, 1000);
+                }
+                return;
+            }
+
+            // Check if profile already complete
+            console.log('📋 Checking existing profile...');
+            const profile = await SupabaseHelper.getUserProfile(currentUser.id);
+            
+            if (profile && profile.is_profile_complete) {
+                console.log('✅ Profile already complete, redirecting to verification...');
+                window.location.href = '/verification';
+                return;
+            }
+            
+            if (profile) {
+                console.log('📝 Found incomplete profile:', profile);
+            } else {
+                console.log('📝 No profile found, will create new one');
+            }
+
+            // Restore any saved form state
+            restoreFormState();
+
+            // Pre-fill name from email if not already filled
+            if (!formState.name && currentUser.email) {
+                const emailName = currentUser.email.split('@')[0];
+                const capitalized = emailName.charAt(0).toUpperCase() + emailName.slice(1);
+                document.getElementById('name').value = capitalized;
+                formState.name = capitalized;
+                console.log('📝 Pre-filled name from email:', capitalized);
+            }
+
+            // Pre-fill from existing profile if available
+            if (profile) {
+                if (profile.name && !formState.name) {
+                    document.getElementById('name').value = profile.name;
+                    formState.name = profile.name;
+                }
+                if (profile.gender && !formState.gender) {
+                    document.getElementById('gender').value = profile.gender;
+                    formState.gender = profile.gender;
+                }
+                if (profile.date_of_birth && !formState.dob) {
+                    document.getElementById('dob').value = profile.date_of_birth;
+                    formState.dob = profile.date_of_birth;
+                }
+                console.log('📝 Pre-filled from existing profile');
+            }
+
+            // Set max date to 18 years ago (must be 18+)
+            const eighteenYearsAgo = new Date();
+            eighteenYearsAgo.setFullYear(eighteenYearsAgo.getFullYear() - 18);
+            const maxDate = eighteenYearsAgo.toISOString().split('T')[0];
+            document.getElementById('dob').max = maxDate;
+            console.log('📅 Max date set to:', maxDate);
+            
+            // Set min date to 100 years ago (reasonable limit)
+            const hundredYearsAgo = new Date();
+            hundredYearsAgo.setFullYear(hundredYearsAgo.getFullYear() - 100);
+            const minDate = hundredYearsAgo.toISOString().split('T')[0];
+            document.getElementById('dob').min = minDate;
+            
+            // Re-enable submit button now that everything is loaded
+            if (submitBtn) {
+                submitBtn.disabled = false;
+                submitBtn.textContent = 'Continue to Verification';
+            }
+            
+            console.log('✅ Profile page initialization complete');
+        });
+
+        // Cleanup camera on page unload
+        window.addEventListener('beforeunload', () => {
+            if (cameraStream) {
+                ProfileHelper.stopCamera();
+            }
+        });
+    </script>
+</body>
+</html>

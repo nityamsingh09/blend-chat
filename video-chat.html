@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Video Chat - Bliend Chat</title>
+    <link rel="icon" type="image/png" href="/logo.png">
+    <link rel="apple-touch-icon" href="/logo.png">
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body class="video-chat-page">
+    <!-- Video Container -->
+    <div class="video-container">
+        <!-- Remote Video (larger, main view) -->
+        <video id="remoteVideo" class="remote-video" autoplay playsinline></video>
+        
+        <!-- Local Video (smaller, picture-in-picture) -->
+        <video id="localVideo" class="local-video" autoplay playsinline muted></video>
+        
+        <!-- Matching Overlay -->
+        <div id="matchingOverlay" class="matching-overlay">
+            <div class="matching-content">
+                <div class="loader"></div>
+                <h2 id="matchingStatus">Searching for someone to chat with...</h2>
+                <p id="matchingSubtext">This usually takes just a few seconds</p>
+                <button id="cancelSearch" class="btn btn-secondary">Cancel</button>
+            </div>
+        </div>
+
+        <!-- Controls -->
+        <div id="videoControls" class="video-controls" style="display: none;">
+            <div class="controls-left">
+                <span id="partnerName" class="partner-name">Connected</span>
+            </div>
+            <div class="controls-center">
+                <button id="toggleMic" class="control-btn" title="Toggle Microphone">
+                    <span class="mic-icon">🎤</span>
+                </button>
+                <button id="toggleCamera" class="control-btn" title="Toggle Camera">
+                    <span class="camera-icon">📹</span>
+                </button>
+                <button id="nextBtn" class="control-btn next-btn" title="Next Person">
+                    <span>⏭️ Next</span>
+                </button>
+                <button id="endCall" class="control-btn end-btn" title="End Call">
+                    <span>❌ End</span>
+                </button>
+            </div>
+            <div class="controls-right">
+                <button id="reportBtn" class="control-btn report-btn" title="Report User">
+                    <span>🚩 Report</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Report Modal -->
+    <div id="reportModal" class="modal" style="display: none;">
+        <div class="modal-content">
+            <h2>Report User</h2>
+            <p>Why are you reporting this user?</p>
+            
+            <form id="reportForm">
+                <div class="radio-group">
+                    <label>
+                        <input type="radio" name="reason" value="fake_profile" required>
+                        Fake Profile
+                    </label>
+                    <label>
+                        <input type="radio" name="reason" value="inappropriate_behavior" required>
+                        Inappropriate Behavior
+                    </label>
+                    <label>
+                        <input type="radio" name="reason" value="harassment" required>
+                        Harassment
+                    </label>
+                    <label>
+                        <input type="radio" name="reason" value="nudity" required>
+                        Nudity or Sexual Content
+                    </label>
+                    <label>
+                        <input type="radio" name="reason" value="spam" required>
+                        Spam
+                    </label>
+                    <label>
+                        <input type="radio" name="reason" value="other" required>
+                        Other
+                    </label>
+                </div>
+
+                <div class="form-group">
+                    <label for="reportDescription">Additional Details (optional)</label>
+                    <textarea id="reportDescription" rows="3" placeholder="Provide more information..."></textarea>
+                </div>
+
+                <div class="form-group checkbox-group">
+                    <label>
+                        <input type="checkbox" id="alsoBlock" checked>
+                        Also block this user (recommended)
+                    </label>
+                </div>
+
+                <div class="modal-actions">
+                    <button type="button" id="cancelReport" class="btn btn-secondary">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Submit Report</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="/js/supabase.js"></script>
+    <script src="/js/auth.js"></script>
+    <script src="/js/matching-fixed.js"></script>
+    <script src="/js/webrtc.js"></script>
+    <script src="/js/reports.js"></script>
+    <script>
+        let currentUser = null;
+        let matchedUser = null;
+        let webrtcManager = null;
+        let heartbeatInterval = null;
+        let searchingInterval = null;
+        let matchingPolling = null; // Store polling interval from subscribeToMatching
+        let userInitiatedDisconnect = false; // Track if user clicked End/Next
+        let autoNextTimeout = null; // Track auto-next delay timeout
+        let isHandlingDisconnect = false; // Prevent duplicate disconnect handling
+
+        const localVideo = document.getElementById('localVideo');
+        const remoteVideo = document.getElementById('remoteVideo');
+        const matchingOverlay = document.getElementById('matchingOverlay');
+        const videoControls = document.getElementById('videoControls');
+        const matchingStatus = document.getElementById('matchingStatus');
+        const matchingSubtext = document.getElementById('matchingSubtext');
+        const reportModal = document.getElementById('reportModal');
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', async () => {
+            currentUser = await SupabaseHelper.checkAuth(true);
+            if (!currentUser) return;
+
+            // Check if banned
+            const banStatus = await ReportHelper.getActiveBan();
+            if (banStatus.isBanned) {
+                alert('Your account is suspended. You cannot access video chat.');
+                window.location.href = '/dashboard';
+                return;
+            }
+
+            // Initialize matching system
+            await MatchingHelper.initMatchingSystem(currentUser.id);
+
+            // Start heartbeat
+            heartbeatInterval = SupabaseHelper.startHeartbeat(currentUser.id);
+
+            // Start searching
+            startSearching();
+        });
+
+        // Start searching for match
+        async function startSearching() {
+            console.log('[UI] Starting search...');
+            
+            // Reset disconnect flag for new search
+            userInitiatedDisconnect = false;
+            isHandlingDisconnect = false;
+            
+            matchingStatus.textContent = 'Searching for someone to chat with...';
+            matchingSubtext.textContent = 'This usually takes just a few seconds';
+            matchingOverlay.style.display = 'flex';
+            videoControls.style.display = 'none';
+
+            const result = await MatchingHelper.startSearching(currentUser.id);
+
+            if (result.success) {
+                if (result.matched && result.matchedUser) {
+                    // Immediate match found
+                    await handleMatchFound(result.matchedUser);
+                } else {
+                    // Waiting for match, subscribe to updates with polling
+                    const { subscription, pollingInterval } = MatchingHelper.subscribeToMatching(currentUser.id, handleMatchFound);
+                    matchingPolling = pollingInterval; // Store the polling interval
+                    
+                    // REMOVED: Old searching interval that called findMatch
+                    // The new polling in subscribeToMatching handles match detection
+                }
+            } else {
+                matchingStatus.textContent = 'Failed to start searching';
+                matchingSubtext.textContent = result.message || 'Please try again';
+            }
+        }
+
+        // Handle match found
+        async function handleMatchFound(match) {
+            console.log('[UI] ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+            console.log('[UI] Match found!');
+            console.log('[UI] Match data:', JSON.stringify(match, null, 2));
+            console.log('[UI] Current user ID:', currentUser.id);
+            console.log('[UI] Match user_id:', match.user_id);
+            console.log('[UI] ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+            
+            // Guard against duplicate calls
+            if (webrtcManager) {
+                console.log('[UI] ⚠️  WebRTC already initialized, ignoring duplicate match');
+                return;
+            }
+            
+            // CRITICAL: Ensure remote video is completely cleared before new match
+            if (remoteVideo.srcObject) {
+                console.log('[UI] Clearing any lingering remote video');
+                remoteVideo.srcObject.getTracks().forEach(track => track.stop());
+                remoteVideo.srcObject = null;
+                remoteVideo.load();
+            }
+            
+            // Clear all intervals
+            if (searchingInterval) {
+                clearInterval(searchingInterval);
+                searchingInterval = null;
+            }
+            
+            if (matchingPolling) {
+                clearInterval(matchingPolling);
+                matchingPolling = null;
+            }
+
+            matchedUser = match;
+            matchingStatus.textContent = 'Match found! Connecting...';
+            matchingSubtext.textContent = 'Establishing secure connection';
+
+            // Determine if this user is the initiator (lower user ID initiates)
+            const isInitiator = currentUser.id < match.user_id;
+            
+            console.log('[UI] Role:', isInitiator ? 'INITIATOR' : 'RESPONDER');
+            console.log('[UI] Initiating WebRTC connection...');
+
+            // Initialize WebRTC
+            webrtcManager = new WebRTCManager(
+                localVideo,
+                remoteVideo,
+                currentUser.id,
+                match.user_id
+            );
+
+            webrtcManager.onRemoteStreamReceived = () => {
+                console.log('[UI] Remote stream received, waiting for connection...');
+                // Don't hide overlay yet - wait for actual connection
+            };
+
+            webrtcManager.onConnectionStateChange = (state) => {
+                console.log('[UI] ━━━ Connection state changed to:', state);
+                
+                if (state === 'connected') {
+                    // Only now show as connected
+                    console.log('[UI] ✅ Showing connected UI');
+                    matchingOverlay.style.display = 'none';
+                    videoControls.style.display = 'flex';
+                    document.getElementById('partnerName').textContent = 'Connected';
+                } else if (state === 'disconnected' || state === 'failed') {
+                    // Remote user disconnected or connection failed
+                    if (state === 'disconnected') {
+                        console.log('[UI] ⚠️  Connection disconnected');
+                    } else {
+                        console.log('[UI] ❌ Connection failed');
+                    }
+                    
+                    // Only auto-reconnect if WE didn't initiate the disconnect
+                    if (!userInitiatedDisconnect) {
+                        handleRemoteDisconnect();
+                    } else {
+                        console.log('[UI] User initiated disconnect - not auto-reconnecting');
+                    }
+                } else if (state === 'closed') {
+                    console.log('[UI] Connection closed');
+                }
+            };
+
+            console.log('[UI] Initializing WebRTC with role:', isInitiator ? 'INITIATOR' : 'RESPONDER');
+            const initResult = await webrtcManager.initialize(isInitiator);
+
+            if (!initResult.success) {
+                console.error('[UI] ❌ WebRTC initialization failed:', initResult.message);
+                alert('Failed to initialize video chat: ' + initResult.message);
+                await endCall();
+                return;
+            }
+            
+            console.log('[UI] ✓ WebRTC initialized successfully');
+            
+            // Set a timeout for connection establishment with detailed diagnostics
+            const connectionTimeout = setTimeout(() => {
+                if (webrtcManager && webrtcManager.peerConnection) {
+                    const pc = webrtcManager.peerConnection;
+                    const state = pc.connectionState;
+                    
+                    if (state !== 'connected') {
+                        console.error('[UI] ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+                        console.error('[UI] ⏱️  CONNECTION TIMEOUT (30 seconds)');
+                        console.error('[UI] Connection state:', state);
+                        console.error('[UI] Signaling state:', pc.signalingState);
+                        console.error('[UI] ICE connection state:', pc.iceConnectionState);
+                        console.error('[UI] ICE gathering state:', pc.iceGatheringState);
+                        console.error('[UI] Has remote description:', !!pc.remoteDescription);
+                        console.error('[UI] Has local description:', !!pc.localDescription);
+                        console.error('[UI] Role:', isInitiator ? 'INITIATOR' : 'RESPONDER');
+                        console.error('[UI] ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+                        
+                        // Diagnose what failed
+                        let failureReason = 'Connection timeout';
+                        if (!pc.remoteDescription) {
+                            if (isInitiator) {
+                                failureReason = 'Answer not received from remote user';
+                            } else {
+                                failureReason = 'Offer not received from remote user';
+                            }
+                        } else if (pc.iceConnectionState === 'checking') {
+                            failureReason = 'ICE candidates still negotiating (may need TURN server)';
+                        } else if (pc.iceConnectionState === 'failed') {
+                            failureReason = 'ICE connection failed (firewall/NAT issue, need TURN server)';
+                        } else if (pc.iceConnectionState === 'disconnected') {
+                            failureReason = 'ICE connection disconnected';
+                        }
+                        
+                        alert(`Connection timeout: ${failureReason}\n\nCheck browser console for details.`);
+                        handleDisconnect();
+                    }
+                }
+            }, 30000); // 30 second timeout
+            
+            // Clear timeout when connected
+            const originalStateChange = webrtcManager.onConnectionStateChange;
+            webrtcManager.onConnectionStateChange = (state) => {
+                if (state === 'connected') {
+                    clearTimeout(connectionTimeout);
+                }
+                if (originalStateChange) {
+                    originalStateChange(state);
+                }
+            };
+        }
+
+        // Handle remote user disconnect (auto-reconnect)
+        async function handleRemoteDisconnect() {
+            // Prevent duplicate handling
+            if (isHandlingDisconnect) {
+                console.log('[UI] Already handling disconnect, skipping...');
+                return;
+            }
+            
+            isHandlingDisconnect = true;
+            
+            console.log('[UI] ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+            console.log('[UI] Remote user disconnected - preparing auto-next');
+            console.log('[UI] ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+            
+            // IMMEDIATELY clear remote video to prevent showing old video
+            if (remoteVideo.srcObject) {
+                console.log('[UI] Immediately clearing remote video');
+                remoteVideo.srcObject.getTracks().forEach(track => track.stop());
+                remoteVideo.srcObject = null;
+                remoteVideo.load(); // Reset video element
+            }
+            
+            // Show status message immediately
+            matchingStatus.textContent = 'Stranger disconnected';
+            matchingSubtext.textContent = 'Finding next person...';
+            matchingOverlay.style.display = 'flex';
+            videoControls.style.display = 'none';
+            
+            // Clean up current connection (but keep local stream)
+            await cleanupConnection();
+            
+            // Wait 1.5 seconds before starting next match
+            console.log('[UI] Waiting 1.5 seconds before next match...');
+            autoNextTimeout = setTimeout(async () => {
+                // Double-check user didn't click End during the delay
+                if (!userInitiatedDisconnect) {
+                    console.log('[UI] Starting automatic next match...');
+                    isHandlingDisconnect = false;
+                    startSearching();
+                } else {
+                    console.log('[UI] User ended call during delay - not starting next match');
+                    isHandlingDisconnect = false;
+                }
+            }, 1500);
+        }
+
+        // Handle user-initiated disconnect (manual End/Next)
+        async function handleDisconnect() {
+            console.log('[UI] User-initiated disconnect');
+            userInitiatedDisconnect = true;
+            
+            // Cancel any pending auto-next
+            if (autoNextTimeout) {
+                clearTimeout(autoNextTimeout);
+                autoNextTimeout = null;
+                console.log('[UI] Cancelled pending auto-next');
+            }
+            
+            await endCall();
+        }
+        
+        // Clean up current connection without ending everything
+        async function cleanupConnection() {
+            console.log('[UI] Cleaning up connection...');
+            
+            const client = window.supabaseClient;
+            
+            // Store old remote user ID for cleanup
+            const oldRemoteUserId = matchedUser?.user_id || (webrtcManager?.remoteUserId);
+            
+            // 1. IMMEDIATELY clear remote video if not already done
+            if (remoteVideo.srcObject) {
+                console.log('[UI] Clearing remote video stream');
+                remoteVideo.srcObject.getTracks().forEach(track => {
+                    track.stop();
+                    console.log('[UI] Stopped remote track:', track.kind);
+                });
+                remoteVideo.srcObject = null;
+                remoteVideo.load(); // Reset video element state
+            }
+            
+            // 2. Close peer connection and event handlers
+            if (webrtcManager) {
+                // Close peer connection
+                if (webrtcManager.peerConnection) {
+                    console.log('[UI] Closing peer connection');
+                    webrtcManager.peerConnection.close();
+                    webrtcManager.peerConnection = null;
+                }
+                
+                // Unsubscribe from signaling channel
+                if (webrtcManager.signalingChannel) {
+                    console.log('[UI] Removing signaling channel');
+                    if (client) {
+                        try {
+                            await client.removeChannel(webrtcManager.signalingChannel);
+                        } catch (error) {
+                            console.warn('[UI] Error removing signaling channel:', error);
+                        }
+                    }
+                    webrtcManager.signalingChannel = null;
+                }
+                
+                // Clear ICE candidate queue
+                if (webrtcManager.iceCandidateQueue) {
+                    webrtcManager.iceCandidateQueue = [];
+                }
+                
+                // Keep local stream alive for next match
+                console.log('[UI] Keeping local stream active for next match');
+                
+                // Clear webrtcManager
+                webrtcManager = null;
+            }
+            
+            // 3. Clean up old signaling messages in database
+            if (client && currentUser && oldRemoteUserId) {
+                console.log('[UI] Cleaning up signaling messages');
+                try {
+                    const { error } = await client
+                        .from('signaling')
+                        .delete()
+                        .or(`sender_id.eq.${currentUser.id},receiver_id.eq.${currentUser.id},sender_id.eq.${oldRemoteUserId},receiver_id.eq.${oldRemoteUserId}`);
+                    
+                    if (error) {
+                        console.warn('[UI] Error cleaning signaling:', error);
+                    } else {
+                        console.log('[UI] ✓ Signaling messages cleaned');
+                    }
+                } catch (error) {
+                    console.warn('[UI] Exception cleaning signaling:', error);
+                }
+            }
+            
+            // 4. End match in database
+            if (currentUser) {
+                console.log('[UI] Ending match in database');
+                await MatchingHelper.endMatch(currentUser.id);
+            }
+            
+            // 5. Clear matched user reference
+            matchedUser = null;
+            
+            console.log('[UI] ✓ Connection cleanup complete');
+        }
+
+        // Cancel search
+        document.getElementById('cancelSearch').addEventListener('click', async () => {
+            console.log('[UI] Cancel search clicked');
+            userInitiatedDisconnect = true;
+            
+            if (searchingInterval) {
+                clearInterval(searchingInterval);
+                searchingInterval = null;
+            }
+            if (matchingPolling) {
+                clearInterval(matchingPolling);
+                matchingPolling = null;
+            }
+            if (autoNextTimeout) {
+                clearTimeout(autoNextTimeout);
+                autoNextTimeout = null;
+            }
+            
+            await MatchingHelper.stopSearching(currentUser.id);
+            window.location.href = '/dashboard';
+        });
+
+        // Toggle microphone
+        document.getElementById('toggleMic').addEventListener('click', () => {
+            if (webrtcManager) {
+                const enabled = webrtcManager.toggleMicrophone();
+                document.getElementById('toggleMic').classList.toggle('disabled', !enabled);
+            }
+        });
+
+        // Toggle camera
+        document.getElementById('toggleCamera').addEventListener('click', () => {
+            if (webrtcManager) {
+                const enabled = webrtcManager.toggleCamera();
+                document.getElementById('toggleCamera').classList.toggle('disabled', !enabled);
+            }
+        });
+
+        // Next button (find new match)
+        document.getElementById('nextBtn').addEventListener('click', async () => {
+            console.log('[UI] Next button clicked');
+            userInitiatedDisconnect = true;
+            
+            // Cancel any pending auto-next
+            if (autoNextTimeout) {
+                clearTimeout(autoNextTimeout);
+                autoNextTimeout = null;
+            }
+            
+            await endCall();
+            
+            // Reset flag for next match
+            userInitiatedDisconnect = false;
+            startSearching();
+        });
+
+        // End call
+        document.getElementById('endCall').addEventListener('click', async () => {
+            console.log('[UI] End call clicked');
+            userInitiatedDisconnect = true;
+            
+            // Cancel any pending auto-next
+            if (autoNextTimeout) {
+                clearTimeout(autoNextTimeout);
+                autoNextTimeout = null;
+            }
+            
+            await endCall();
+            window.location.href = '/dashboard';
+        });
+
+        // End call function
+        async function endCall() {
+            if (webrtcManager) {
+                await webrtcManager.close();
+                webrtcManager = null;
+            }
+
+            if (currentUser) {
+                await MatchingHelper.endMatch(currentUser.id);
+            }
+
+            matchedUser = null;
+        }
+
+        // Report button
+        document.getElementById('reportBtn').addEventListener('click', () => {
+            console.log('[UI] Report button clicked');
+            if (!matchedUser) return;
+            
+            // Cancel any pending auto-next when reporting
+            userInitiatedDisconnect = true;
+            if (autoNextTimeout) {
+                clearTimeout(autoNextTimeout);
+                autoNextTimeout = null;
+            }
+            
+            reportModal.style.display = 'flex';
+        });
+
+        // Cancel report
+        document.getElementById('cancelReport').addEventListener('click', () => {
+            reportModal.style.display = 'none';
+            document.getElementById('reportForm').reset();
+        });
+
+        // Submit report
+        document.getElementById('reportForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            if (!matchedUser) return;
+
+            const reason = document.querySelector('input[name="reason"]:checked').value;
+            const description = document.getElementById('reportDescription').value;
+            const alsoBlock = document.getElementById('alsoBlock').checked;
+
+            const submitBtn = e.target.querySelector('button[type="submit"]');
+            submitBtn.textContent = 'Submitting...';
+            submitBtn.disabled = true;
+
+            if (alsoBlock) {
+                const result = await ReportHelper.reportAndBlock(matchedUser.user_id, reason, description);
+                if (result.success) {
+                    alert('User reported and blocked successfully.');
+                } else {
+                    alert('Report submitted. ' + result.message);
+                }
+            } else {
+                const result = await ReportHelper.submitReport(matchedUser.user_id, reason, description);
+                if (result.success) {
+                    alert(result.message);
+                } else {
+                    alert('Failed to submit report: ' + result.message);
+                }
+            }
+
+            reportModal.style.display = 'none';
+            document.getElementById('reportForm').reset();
+            submitBtn.textContent = 'Submit Report';
+            submitBtn.disabled = false;
+
+            // End call and find new match
+            await endCall();
+            startSearching();
+        });
+
+        // Cleanup on page unload
+        window.addEventListener('beforeunload', async () => {
+            if (heartbeatInterval) {
+                clearInterval(heartbeatInterval);
+            }
+            if (searchingInterval) {
+                clearInterval(searchingInterval);
+            }
+            await endCall();
+        });
+    </script>
+</body>
+</html>

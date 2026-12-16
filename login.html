@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login - Bliend Chat</title>
+    <link rel="icon" type="image/png" href="/logo.png">
+    <link rel="apple-touch-icon" href="/logo.png">
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body class="auth-page">
+    <div class="auth-container">
+        <div class="auth-box">
+            <div class="auth-logo">
+                <img src="/logo.png" alt="Bliend Chat Logo" class="logo-image-auth">
+            </div>
+            <h1 class="auth-title">Welcome Back</h1>
+            <p class="auth-subtitle">Log in to continue to Bliend Chat</p>
+
+            <div id="errorMessage" class="error-message" style="display: none;"></div>
+            <div id="successMessage" class="success-message" style="display: none;"></div>
+
+            <!-- Google Sign In -->
+            <button id="googleSignIn" class="btn btn-google">
+                <span class="google-icon">G</span>
+                Continue with Google
+            </button>
+
+            <div class="divider">
+                <span>or</span>
+            </div>
+
+            <!-- Email/Password Form -->
+            <form id="loginForm">
+                <div class="form-group">
+                    <label for="email">Email</label>
+                    <input type="email" id="email" name="email" required placeholder="your@email.com">
+                </div>
+
+                <div class="form-group">
+                    <label for="password">Password</label>
+                    <input type="password" id="password" name="password" required placeholder="Enter your password">
+                </div>
+
+                <div class="form-footer">
+                    <a href="/forgot-password" class="forgot-password">Forgot password?</a>
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-full">Log In</button>
+            </form>
+
+            <div class="auth-switch">
+                Don't have an account? <a href="/signup">Sign up</a>
+            </div>
+
+            <div class="auth-back">
+                <a href="/">&larr; Back to home</a>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="/js/supabase.js"></script>
+    <script src="/js/auth.js"></script>
+    <script>
+        const errorMessage = document.getElementById('errorMessage');
+        const successMessage = document.getElementById('successMessage');
+        const loginForm = document.getElementById('loginForm');
+        const googleSignInBtn = document.getElementById('googleSignIn');
+
+        // Check Supabase configuration on page load
+        document.addEventListener('DOMContentLoaded', () => {
+            // Wait a moment for scripts to load
+            setTimeout(() => {
+                if (!window.SupabaseHelper || !window.SupabaseHelper.isSupabaseConfigured()) {
+                    showError('⚠️ Supabase is not configured. Please follow the setup instructions in QUICKSTART.md or README.md');
+                }
+            }, 100);
+        });
+
+        // Show error message
+        function showError(message) {
+            errorMessage.textContent = message;
+            errorMessage.style.display = 'block';
+            successMessage.style.display = 'none';
+        }
+
+        // Show success message
+        function showSuccess(message) {
+            successMessage.textContent = message;
+            successMessage.style.display = 'block';
+            errorMessage.style.display = 'none';
+        }
+
+        // Handle email/password login
+        loginForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const email = document.getElementById('email').value.trim();
+            const password = document.getElementById('password').value;
+
+            // Validate
+            if (!AuthHelper.isValidEmail(email)) {
+                showError('Please enter a valid email address');
+                return;
+            }
+
+            if (!password) {
+                showError('Please enter your password');
+                return;
+            }
+
+            // Show loading
+            const submitBtn = loginForm.querySelector('button[type="submit"]');
+            const originalText = submitBtn.textContent;
+            submitBtn.textContent = 'Logging in...';
+            submitBtn.disabled = true;
+
+            // Sign in
+            const result = await AuthHelper.signInWithEmail(email, password);
+
+            if (result.success) {
+                showSuccess('Login successful! Redirecting...');
+                
+                // Check profile completion
+                const profile = await SupabaseHelper.getUserProfile(result.user.id);
+                
+                if (profile && profile.is_profile_complete) {
+                    window.location.href = '/dashboard';
+                } else {
+                    window.location.href = '/profile';
+                }
+            } else {
+                showError(result.message);
+                submitBtn.textContent = originalText;
+                submitBtn.disabled = false;
+            }
+        });
+
+        // Handle Google sign in
+        googleSignInBtn.addEventListener('click', async () => {
+            googleSignInBtn.textContent = 'Connecting to Google...';
+            googleSignInBtn.disabled = true;
+
+            const result = await AuthHelper.signInWithGoogle();
+
+            if (!result.success) {
+                showError(result.message);
+                googleSignInBtn.textContent = 'Continue with Google';
+                googleSignInBtn.disabled = false;
+            }
+        });
+
+        // Check if already logged in - redirect away from login page
+        document.addEventListener('DOMContentLoaded', async () => {
+            // Check for OAuth errors in URL
+            const urlParams = new URLSearchParams(window.location.search);
+            const hashParams = new URLSearchParams(window.location.hash.substring(1));
+            
+            const oauthError = urlParams.get('error') || hashParams.get('error');
+            const errorDescription = urlParams.get('error_description') || hashParams.get('error_description');
+            const errorCode = urlParams.get('error_code') || hashParams.get('error_code');
+            
+            if (oauthError) {
+                console.error('❌ OAuth error:', { oauthError, errorCode, errorDescription });
+                
+                // Clear error from URL
+                const cleanUrl = window.location.pathname;
+                window.history.replaceState({}, document.title, cleanUrl);
+                
+                // Show user-friendly error
+                let errorMsg = 'Google Sign-In Error: ';
+                
+                if (oauthError === 'server_error' || errorCode === 'unexpected_failure') {
+                    errorMsg += 'Google OAuth is not configured. Please use email/password login instead.';
+                } else if (oauthError === 'access_denied') {
+                    errorMsg += 'You cancelled the Google sign-in. Please use email/password login instead.';
+                } else {
+                    errorMsg += 'Google sign-in failed. Please use email/password login instead.';
+                }
+                
+                showError(errorMsg);
+                return; // Don't proceed with auto-redirect
+            }
+            
+            // Handle OAuth callback first
+            await AuthHelper.handleAuthCallback();
+
+            const user = await SupabaseHelper.getCurrentUser();
+            if (user) {
+                // User is already logged in, check their profile status
+                const profile = await SupabaseHelper.getUserProfile(user.id);
+                
+                if (!profile) {
+                    // Profile doesn't exist yet, go to profile completion
+                    window.location.href = '/profile';
+                } else if (!profile.is_profile_complete) {
+                    // Profile exists but incomplete, go to profile completion
+                    window.location.href = '/profile';
+                } else {
+                    // Profile complete, go to dashboard
+                    window.location.href = '/dashboard';
+                }
+            }
+        });
+    </script>
+</body>
+</html>

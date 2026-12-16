@@ -1,0 +1,47 @@
+services:
+  - type: web
+    name: bliend-chat
+    env: static
+    buildCommand: npm install && npm run build
+    staticPublishPath: ./dist
+    routes:
+      - type: rewrite
+        source: /
+        destination: /index.html
+      - type: rewrite
+        source: /login
+        destination: /login.html
+      - type: rewrite
+        source: /signup
+        destination: /signup.html
+      - type: rewrite
+        source: /dashboard
+        destination: /dashboard.html
+      - type: rewrite
+        source: /profile
+        destination: /profile.html
+      - type: rewrite
+        source: /video-chat
+        destination: /video-chat.html
+      - type: rewrite
+        source: /verification
+        destination: /verification.html
+      - type: rewrite
+        source: /forgot-password
+        destination: /forgot-password.html
+      - type: rewrite
+        source: /privacy
+        destination: /privacy.html
+      - type: rewrite
+        source: /terms
+        destination: /terms.html
+      - type: rewrite
+        source: /guidelines
+        destination: /guidelines.html
+      - type: rewrite
+        source: /admin
+        destination: /admin/index.html
+      - type: redirect
+        source: /*.html
+        destination: /:splat
+        status: 301

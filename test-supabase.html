@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Supabase Configuration Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #0f172a;
+            color: #f1f5f9;
+        }
+        .test-result {
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 5px;
+            border-left: 4px solid;
+        }
+        .success {
+            background: rgba(16, 185, 129, 0.1);
+            border-color: #10b981;
+        }
+        .error {
+            background: rgba(239, 68, 68, 0.1);
+            border-color: #ef4444;
+        }
+        .warning {
+            background: rgba(245, 158, 11, 0.1);
+            border-color: #f59e0b;
+        }
+        button {
+            background: #6366f1;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover {
+            background: #8b5cf6;
+        }
+        pre {
+            background: #1e293b;
+            padding: 10px;
+            border-radius: 5px;
+            overflow-x: auto;
+        }
+    </style>
+</head>
+<body>
+    <h1>🔧 Supabase Configuration Test</h1>
+    <p>This page tests if Supabase is properly initialized.</p>
+    
+    <div id="results"></div>
+    
+    <h2>Test Actions:</h2>
+    <button onclick="testGoogleOAuth()">Test Google OAuth Method</button>
+    <button onclick="testEmailSignup()">Test Email Signup Method</button>
+    <button onclick="window.location.href='/signup.html'">Go to Signup Page</button>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="/js/supabase.js"></script>
+    <script src="/js/auth.js"></script>
+    <script>
+        const resultsDiv = document.getElementById('results');
+
+        function addResult(message, type) {
+            const div = document.createElement('div');
+            div.className = `test-result ${type}`;
+            div.innerHTML = message;
+            resultsDiv.appendChild(div);
+        }
+
+        // Run tests on load
+        window.addEventListener('load', () => {
+            setTimeout(runTests, 500);
+        });
+
+        function runTests() {
+            resultsDiv.innerHTML = '';
+            
+            // Test 1: Check if Supabase library loaded
+            if (typeof window.supabase !== 'undefined' && window.supabase.createClient) {
+                addResult('✅ <strong>Supabase library loaded</strong> from CDN', 'success');
+            } else {
+                addResult('❌ <strong>Supabase library NOT loaded</strong><br>The CDN script may have failed', 'error');
+            }
+
+            // Test 2: Check if our initialization ran
+            if (window.supabaseClient || window.SupabaseHelper) {
+                addResult('✅ <strong>Supabase initialization script ran</strong>', 'success');
+            } else {
+                addResult('❌ <strong>Supabase initialization failed</strong><br>supabase.js may not have loaded', 'error');
+            }
+
+            // Test 3: Check configuration
+            if (window.SupabaseHelper && window.SupabaseHelper.isSupabaseConfigured) {
+                if (window.SupabaseHelper.isSupabaseConfigured()) {
+                    addResult('✅ <strong>Supabase is CONFIGURED</strong><br>URL and anon key are set', 'success');
+                } else {
+                    addResult('⚠️ <strong>Supabase is NOT CONFIGURED</strong><br>Please update SUPABASE_URL and SUPABASE_ANON_KEY in js/supabase.js<br>See QUICKSTART.md for instructions', 'warning');
+                }
+            }
+
+            // Test 4: Check client instance
+            const client = window.supabaseClient || (window.SupabaseHelper ? window.SupabaseHelper.getSupabaseClient() : null);
+            if (client && client.auth) {
+                addResult('✅ <strong>Supabase client available</strong><br>Client has auth property', 'success');
+                
+                // Test 5: Check auth methods
+                if (client.auth.signInWithOAuth) {
+                    addResult('✅ <strong>signInWithOAuth method exists</strong><br>Google OAuth should work', 'success');
+                } else {
+                    addResult('❌ <strong>signInWithOAuth method NOT found</strong><br>OAuth will not work', 'error');
+                }
+
+                if (client.auth.signUp) {
+                    addResult('✅ <strong>signUp method exists</strong><br>Email signup should work', 'success');
+                } else {
+                    addResult('❌ <strong>signUp method NOT found</strong>', 'error');
+                }
+
+                if (client.auth.signInWithPassword) {
+                    addResult('✅ <strong>signInWithPassword method exists</strong><br>Email login should work', 'success');
+                } else {
+                    addResult('❌ <strong>signInWithPassword method NOT found</strong>', 'error');
+                }
+
+                if (typeof client.from === 'function') {
+                    addResult('✅ <strong>from() method exists</strong><br>Database queries should work', 'success');
+                } else {
+                    addResult('❌ <strong>from() method NOT found</strong><br>Database queries will not work', 'error');
+                }
+            } else {
+                addResult('❌ <strong>Supabase client NOT available or missing auth</strong>', 'error');
+            }
+
+            // Test 6: Check AuthHelper
+            if (window.AuthHelper) {
+                addResult('✅ <strong>AuthHelper loaded</strong><br>All auth functions available', 'success');
+                
+                if (typeof window.AuthHelper.signInWithGoogle === 'function') {
+                    addResult('✅ <strong>AuthHelper.signInWithGoogle function exists</strong>', 'success');
+                } else {
+                    addResult('❌ <strong>AuthHelper.signInWithGoogle NOT found</strong>', 'error');
+                }
+            } else {
+                addResult('❌ <strong>AuthHelper NOT loaded</strong><br>auth.js may not have loaded', 'error');
+            }
+
+            // Show client details
+            if (client) {
+                addResult('<strong>Client Details:</strong><pre>' + 
+                    JSON.stringify({
+                        hasAuth: !!client.auth,
+                        authMethods: client.auth ? Object.keys(client.auth).slice(0, 10) : [],
+                        clientType: client.constructor ? client.constructor.name : 'unknown'
+                    }, null, 2) + '</pre>', 'success');
+            }
+        }
+
+        async function testGoogleOAuth() {
+            addResult('🔄 <strong>Testing Google OAuth...</strong>', 'warning');
+            
+            if (!window.AuthHelper || !window.AuthHelper.signInWithGoogle) {
+                addResult('❌ <strong>AuthHelper.signInWithGoogle not found</strong>', 'error');
+                return;
+            }
+
+            try {
+                const result = await window.AuthHelper.signInWithGoogle();
+                if (result.success) {
+                    addResult('✅ <strong>Google OAuth initiated</strong><br>Message: ' + result.message, 'success');
+                } else {
+                    addResult('⚠️ <strong>Google OAuth returned error</strong><br>Message: ' + result.message, 'warning');
+                }
+            } catch (error) {
+                addResult('❌ <strong>Google OAuth threw error</strong><br>' + error.message, 'error');
+            }
+        }
+
+        async function testEmailSignup() {
+            addResult('🔄 <strong>Testing Email Signup (dry run)...</strong>', 'warning');
+            
+            if (!window.AuthHelper || !window.AuthHelper.signUpWithEmail) {
+                addResult('❌ <strong>AuthHelper.signUpWithEmail not found</strong>', 'error');
+                return;
+            }
+
+            addResult('✅ <strong>Email signup function exists</strong><br>Go to signup page to test for real', 'success');
+        }
+    </script>
+</body>
+</html>

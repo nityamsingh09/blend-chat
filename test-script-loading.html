@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Script Loading Test</title>
+</head>
+<body>
+    <h1>Script Loading Test</h1>
+    <div id="results"></div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="/js/supabase.js"></script>
+    <script src="/js/auth.js"></script>
+    <script>
+        const results = document.getElementById('results');
+        
+        function addResult(message, success) {
+            const p = document.createElement('p');
+            p.textContent = success ? '✅ ' + message : '❌ ' + message;
+            p.style.color = success ? 'green' : 'red';
+            results.appendChild(p);
+        }
+
+        // Test 1: Supabase CDN loaded
+        if (typeof window.supabase !== 'undefined') {
+            addResult('Supabase CDN loaded', true);
+        } else {
+            addResult('Supabase CDN NOT loaded', false);
+        }
+
+        // Test 2: Supabase client initialized
+        if (window.supabaseClient) {
+            addResult('Supabase client initialized', true);
+        } else {
+            addResult('Supabase client NOT initialized', false);
+        }
+
+        // Test 3: SupabaseHelper defined
+        if (window.SupabaseHelper) {
+            addResult('SupabaseHelper defined', true);
+        } else {
+            addResult('SupabaseHelper NOT defined', false);
+        }
+
+        // Test 4: AuthHelper defined
+        if (window.AuthHelper) {
+            addResult('AuthHelper defined', true);
+        } else {
+            addResult('AuthHelper NOT defined', false);
+        }
+
+        // Test 5: Check if Supabase is configured
+        if (window.SupabaseHelper && window.SupabaseHelper.isSupabaseConfigured()) {
+            addResult('Supabase is configured', true);
+        } else {
+            addResult('Supabase NOT configured', false);
+        }
+
+        console.log('Test complete. Check results above.');
+        console.log('window.supabase:', typeof window.supabase);
+        console.log('window.supabaseClient:', typeof window.supabaseClient);
+        console.log('window.SupabaseHelper:', typeof window.SupabaseHelper);
+        console.log('window.AuthHelper:', typeof window.AuthHelper);
+    </script>
+</body>
+</html>

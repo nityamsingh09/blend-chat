@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test Supabase Connection</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #0f172a;
+            color: #f1f5f9;
+        }
+        .result {
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 5px;
+            border-left: 4px solid;
+        }
+        .success { background: rgba(16, 185, 129, 0.1); border-color: #10b981; }
+        .error { background: rgba(239, 68, 68, 0.1); border-color: #ef4444; }
+        .warning { background: rgba(245, 158, 11, 0.1); border-color: #f59e0b; }
+        button {
+            background: #6366f1;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 5px;
+            font-size: 14px;
+        }
+        button:hover { 
+            background: #8b5cf6;
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
+        }
+        button:active {
+            transform: translateY(0);
+        }
+        h2 {
+            margin-top: 30px;
+            color: #fff;
+        }
+        a {
+            color: #60a5fa;
+            text-decoration: none;
+        }
+        a:hover {
+            text-decoration: underline;
+        }
+        code {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-family: 'Courier New', monospace;
+            font-size: 13px;
+        }
+        pre {
+            background: #1e293b;
+            padding: 10px;
+            border-radius: 5px;
+            overflow-x: auto;
+        }
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255,255,255,.3);
+            border-radius: 50%;
+            border-top-color: #fff;
+            animation: spin 1s ease-in-out infinite;
+        }
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <h1>🔌 Supabase Connection Test</h1>
+    <p>Comprehensive testing of your Supabase project configuration.</p>
+    
+    <div id="results"></div>
+    
+    <h2>Actions:</h2>
+    <button onclick="runAllTests()">Run All Tests</button>
+    <button onclick="testConnection()">Test API Connection</button>
+    <button onclick="testAuth()">Test Authentication</button>
+    <button onclick="testDatabase()">Test Database Access</button>
+    <button onclick="window.location.href='/login.html'">Go to Login</button>
+    <button onclick="window.location.href='/signup.html'">Go to Signup</button>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="/js/supabase.js"></script>
+    <script>
+        const resultsDiv = document.getElementById('results');
+
+        function addResult(message, type) {
+            const div = document.createElement('div');
+            div.className = `result ${type}`;
+            div.innerHTML = message;
+            resultsDiv.appendChild(div);
+        }
+
+        function addLoading(id, message) {
+            const div = document.createElement('div');
+            div.id = id;
+            div.className = 'result warning';
+            div.innerHTML = `<div class="loading"></div> ${message}`;
+            resultsDiv.appendChild(div);
+        }
+
+        function removeLoading(id) {
+            const el = document.getElementById(id);
+            if (el) el.remove();
+        }
+
+        // Auto-run all tests on load
+        window.addEventListener('load', () => {
+            setTimeout(() => {
+                runAllTests();
+            }, 500);
+        });
+
+        async function runAllTests() {
+            resultsDiv.innerHTML = ''; // Clear previous results
+            console.log('=== Running All Tests ===');
+            await testConnection();
+            await new Promise(resolve => setTimeout(resolve, 300));
+            await testAuth();
+            await new Promise(resolve => setTimeout(resolve, 300));
+            await testDatabase();
+        }
+
+        async function testConnection() {
+            console.log('--- Test 1: API Connection ---');
+            addLoading('conn-test', 'Testing Supabase API connection...');
+            
+            try {
+                const client = window.supabaseClient || window.SupabaseHelper?.getSupabaseClient();
+                
+                if (!client) {
+                    removeLoading('conn-test');
+                    addResult('❌ <strong>Supabase Client Not Initialized</strong><br>' +
+                        'The Supabase JavaScript client failed to load.<br>' +
+                        'Check browser console for errors.', 'error');
+                    console.error('❌ Supabase client is null or undefined');
+                    return false;
+                }
+
+                console.log('✓ Client object exists');
+                console.log('✓ Client.auth exists:', !!client.auth);
+                console.log('✓ Client.from exists:', typeof client.from === 'function');
+
+                // Test connection by calling a simple auth endpoint
+                // This doesn't require authentication, just tests if the API is reachable
+                const { data, error } = await client.auth.getSession();
+                
+                removeLoading('conn-test');
+                
+                if (error && (error.message.includes('fetch') || error.message.includes('network'))) {
+                    addResult('❌ <strong>Cannot Connect to Supabase API</strong><br>' +
+                        'Network error or invalid Supabase URL.<br>' +
+                        'Error: ' + error.message, 'error');
+                    console.error('❌ Network error:', error);
+                    return false;
+                } else {
+                    addResult('✅ <strong>Supabase API Connection Successful</strong><br>' +
+                        'Project URL: https://amjwayxepayrlvsutshu.supabase.co<br>' +
+                        'Client initialized correctly and API is reachable.', 'success');
+                    console.log('✅ API connection successful');
+                    return true;
+                }
+            } catch (error) {
+                removeLoading('conn-test');
+                console.error('❌ Connection test error:', error);
+                addResult('❌ <strong>Connection Test Failed</strong><br>' + error.message, 'error');
+                return false;
+            }
+        }
+
+        async function testAuth() {
+            console.log('--- Test 2: Authentication Status ---');
+            addLoading('auth-test', 'Checking authentication status...');
+            
+            try {
+                const client = window.supabaseClient || window.SupabaseHelper?.getSupabaseClient();
+                
+                if (!client) {
+                    removeLoading('auth-test');
+                    addResult('❌ <strong>Client Not Initialized</strong><br>Cannot test authentication.', 'error');
+                    return { authenticated: false, user: null };
+                }
+
+                // Get current session and user
+                const { data: sessionData, error: sessionError } = await client.auth.getSession();
+                const { data: userData, error: userError } = await client.auth.getUser();
+                
+                removeLoading('auth-test');
+                
+                console.log('Session data:', sessionData);
+                console.log('User data:', userData);
+                
+                const user = userData?.user;
+                const session = sessionData?.session;
+                
+                if (user && session) {
+                    // User is authenticated
+                    addResult('✅ <strong>Authentication Status: LOGGED IN</strong><br>' +
+                        '👤 Email: <code>' + user.email + '</code><br>' +
+                        '🆔 User ID: <code>' + user.id.substring(0, 8) + '...</code><br>' +
+                        '📧 Email Verified: ' + (user.email_confirmed_at ? '✅ Yes' : '⚠️ No') + '<br>' +
+                        '🕐 Logged in at: ' + new Date(session.created_at * 1000).toLocaleString(), 'success');
+                    console.log('✅ User authenticated:', user.email);
+                    return { authenticated: true, user: user };
+                } else {
+                    // No user logged in
+                    addResult('⚠️ <strong>Authentication Status: NOT LOGGED IN</strong><br>' +
+                        '📋 Auth system is working correctly.<br>' +
+                        '🔐 No active session found.<br>' +
+                        '💡 Database access tests will show expected RLS denials.<br>' +
+                        '<button onclick="window.location.href=\'/login.html\'" style="margin-top:10px">Log In</button> ' +
+                        '<button onclick="window.location.href=\'/signup.html\'" style="margin-top:10px">Sign Up</button>', 'warning');
+                    console.log('⚠️ No user logged in (expected for anonymous test)');
+                    return { authenticated: false, user: null };
+                }
+            } catch (error) {
+                removeLoading('auth-test');
+                console.error('❌ Auth test error:', error);
+                addResult('❌ <strong>Authentication Test Failed</strong><br>' + error.message, 'error');
+                return { authenticated: false, user: null };
+            }
+        }
+
+        async function testDatabase() {
+            console.log('--- Test 3: Database Access ---');
+            addLoading('db-test', 'Testing database access with RLS policies...');
+            
+            try {
+                const client = window.supabaseClient || window.SupabaseHelper?.getSupabaseClient();
+                
+                if (!client) {
+                    removeLoading('db-test');
+                    addResult('❌ <strong>Client Not Initialized</strong><br>Cannot test database.', 'error');
+                    return;
+                }
+
+                // First check if user is authenticated
+                const { data: userData } = await client.auth.getUser();
+                const user = userData?.user;
+                const isAuthenticated = !!user;
+                
+                console.log('Authenticated:', isAuthenticated);
+                console.log('User ID:', user?.id);
+
+                // Test 1: Check if profiles table exists
+                console.log('Testing profiles table existence...');
+                const { data: tableData, error: tableError } = await client
+                    .from('profiles')
+                    .select('id')
+                    .limit(0); // Don't fetch any rows, just test table existence
+                
+                removeLoading('db-test');
+                
+                // Analyze the error
+                if (tableError) {
+                    console.error('Database error:', tableError);
+                    
+                    if (tableError.message.includes('relation') || tableError.message.includes('does not exist')) {
+                        // Table doesn't exist
+                        addResult('❌ <strong>Database Schema Not Set Up</strong><br>' +
+                            '⚠️ The <code>profiles</code> table does not exist.<br><br>' +
+                            '<strong>Setup Instructions:</strong><br>' +
+                            '1. Open <a href="https://supabase.com/dashboard/project/amjwayxepayrlvsutshu/sql" target="_blank" style="color:#60a5fa">Supabase SQL Editor</a><br>' +
+                            '2. Run <code>supabase/schema.sql</code><br>' +
+                            '3. Run <code>supabase/policies.sql</code><br>' +
+                            '4. Run <code>supabase/fix-rls-policies.sql</code><br><br>' +
+                            'See <code>COMPLETE-FIX-GUIDE.md</code> for details.', 'error');
+                        return;
+                    } else if (tableError.code === '42501' || tableError.message.includes('permission denied')) {
+                        // RLS policy denial - this is EXPECTED behavior for unauthenticated users
+                        if (!isAuthenticated) {
+                            addResult('✅ <strong>Database and RLS Working Correctly</strong><br>' +
+                                '✓ Profiles table exists<br>' +
+                                '✓ Row Level Security (RLS) is enabled<br>' +
+                                '✓ Anonymous access correctly denied (expected)<br><br>' +
+                                '📋 <strong>What this means:</strong><br>' +
+                                'The database is configured correctly. RLS policies require authentication to access user profiles, which is the correct security behavior.<br><br>' +
+                                '🔐 <strong>To test authenticated access:</strong><br>' +
+                                '1. <button onclick="window.location.href=\'/login.html\'">Log In</button> or ' +
+                                '<button onclick="window.location.href=\'/signup.html\'">Sign Up</button><br>' +
+                                '2. Return to this page<br>' +
+                                '3. Run tests again to verify profile access', 'success');
+                            console.log('✅ Expected RLS denial for unauthenticated user');
+                            return;
+                        } else {
+                            // User IS authenticated but still getting permission denied
+                            // This suggests RLS policies might not be set up correctly
+                            addResult('⚠️ <strong>RLS Policy Issue Detected</strong><br>' +
+                                '✓ You are logged in as: <code>' + user.email + '</code><br>' +
+                                '❌ But cannot access your profile due to RLS denial<br><br>' +
+                                '<strong>Fix Required:</strong><br>' +
+                                'RLS policies may be missing or misconfigured.<br><br>' +
+                                'Run this in <a href="https://supabase.com/dashboard/project/amjwayxepayrlvsutshu/sql" target="_blank" style="color:#60a5fa">Supabase SQL Editor</a>:<br>' +
+                                '<pre>-- Check existing policies\n' +
+                                'SELECT policyname, cmd FROM pg_policies \n' +
+                                'WHERE tablename = \'profiles\';\n\n' +
+                                '-- If policies are missing, run:\n' +
+                                '-- supabase/fix-rls-policies.sql</pre>', 'warning');
+                            console.error('⚠️ Authenticated user denied access - RLS policy issue');
+                            return;
+                        }
+                    } else if (tableError.message.includes('RLS')) {
+                        addResult('⚠️ <strong>RLS Configuration Issue</strong><br>' +
+                            'Error: ' + tableError.message + '<br><br>' +
+                            'Run <code>supabase/fix-rls-policies.sql</code> to fix.', 'warning');
+                        return;
+                    } else {
+                        // Some other database error
+                        addResult('❌ <strong>Database Error</strong><br>' +
+                            'Code: ' + (tableError.code || 'unknown') + '<br>' +
+                            'Message: ' + tableError.message + '<br><br>' +
+                            'Check Supabase logs for more details.', 'error');
+                        return;
+                    }
+                }
+                
+                // If we got here, table exists and is accessible
+                // Now test actual profile access for authenticated user
+                if (isAuthenticated) {
+                    console.log('Testing authenticated user profile access...');
+                    
+                    const { data: profileData, error: profileError } = await client
+                        .from('profiles')
+                        .select('*')
+                        .eq('id', user.id)
+                        .maybeSingle();
+                    
+                    if (profileError) {
+                        addResult('⚠️ <strong>Profile Access Issue</strong><br>' +
+                            '✓ Authenticated as: <code>' + user.email + '</code><br>' +
+                            '❌ Cannot access profile<br>' +
+                            'Error: ' + profileError.message + '<br><br>' +
+                            'This may indicate an RLS policy issue.', 'warning');
+                        console.error('Profile access error:', profileError);
+                    } else if (!profileData) {
+                        addResult('✅ <strong>Database Access Working</strong><br>' +
+                            '✓ Authenticated as: <code>' + user.email + '</code><br>' +
+                            '✓ Database accessible via RLS policies<br>' +
+                            '⚠️ Profile not created yet (expected for new users)<br><br>' +
+                            'Complete your profile at: <button onclick="window.location.href=\'/profile.html\'">Profile Setup</button>', 'success');
+                        console.log('✅ Database accessible, no profile yet');
+                    } else {
+                        addResult('✅ <strong>Full Database Access Confirmed</strong><br>' +
+                            '✓ Authenticated as: <code>' + user.email + '</code><br>' +
+                            '✓ Profile exists and is accessible<br>' +
+                            '✓ RLS policies working correctly<br><br>' +
+                            '<strong>Profile Data:</strong><br>' +
+                            '<pre>' + JSON.stringify(profileData, null, 2) + '</pre>', 'success');
+                        console.log('✅ Full database access confirmed');
+                        console.log('Profile data:', profileData);
+                    }
+                } else {
+                    // Not authenticated but table is accessible (shouldn't happen with RLS)
+                    addResult('⚠️ <strong>Unexpected: Anonymous Access Allowed</strong><br>' +
+                        'The profiles table is accessible without authentication.<br>' +
+                        'RLS policies may not be properly configured.<br><br>' +
+                        'Run <code>supabase/fix-rls-policies.sql</code> to secure the database.', 'warning');
+                    console.warn('⚠️ Anonymous access allowed - security issue');
+                }
+                
+            } catch (error) {
+                removeLoading('db-test');
+                console.error('❌ Database test error:', error);
+                addResult('❌ <strong>Database Test Failed</strong><br>' + 
+                    'Unexpected error: ' + error.message, 'error');
+            }
+        }
+    </script>
+</body>
+</html>
