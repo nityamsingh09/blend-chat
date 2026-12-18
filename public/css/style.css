@@ -958,6 +958,36 @@ a:hover {
         height: 32px;
     }
     
+    /* Dashboard stats responsive layout */
+    .dashboard-stats {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 1rem;
+    }
+    
+    .stat-card {
+        padding: 1rem;
+    }
+    
+    .stat-icon {
+        font-size: 2rem;
+    }
+    
+    .stat-info h3 {
+        font-size: 1.25rem;
+    }
+    
+    .stat-info p {
+        font-size: 0.875rem;
+    }
+    
+    .welcome-section h1 {
+        font-size: 2rem;
+    }
+    
+    .start-card {
+        padding: 2rem;
+    }
+    
     .logo-image-auth {
         height: 50px;
     }
